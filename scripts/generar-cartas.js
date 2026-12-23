@@ -34,3 +34,30 @@ writeFileSync(
   `// Generado desde docs/barajas.md con "npm run cartas". No editar a mano.\nexport const decks = ${JSON.stringify(decks, null, 2)};\n`,
 );
 console.log(Object.entries(decks).map(([n, d]) => `${n}: ${d.black.length} negras, ${d.white.length} blancas`).join('\n'));
+
+export function parseProbable(markdown) {
+  const levels = [];
+  let level = null;
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('## ')) {
+      const title = line.match(/Nivel (\d+) — ([^:*]+)/);
+      level = title ? { id: Number(title[1]), name: title[2].trim(), prompts: [] } : null;
+      if (level) levels.push(level);
+    } else if (level) {
+      const card = line.match(/^\d+\.\s+(.+?)\.?\s*$/);
+      // Los niveles 1 a 3 completan "es más probable que…"; el resto ya son frases enteras.
+      if (card) {
+        const text = card[1][0].toLowerCase() + card[1].slice(1);
+        level.prompts.push(level.id <= 3 ? `¿Quién es más probable que ${text}?` : `¿Quién ${text}?`);
+      }
+    }
+  }
+  return levels;
+}
+
+const levels = parseProbable(readFileSync(new URL('docs/probable.md', root), 'utf8'));
+writeFileSync(
+  new URL('public/data/probable.js', root),
+  `// Generado desde docs/probable.md con "npm run cartas". No editar a mano.\nexport const levels = ${JSON.stringify(levels, null, 2)};\n`,
+);
+console.log(levels.map((l) => `nivel ${l.id} ${l.name}: ${l.prompts.length}`).join('\n'));

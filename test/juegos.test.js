@@ -4,6 +4,7 @@ import { Room } from '../public/sala.js';
 import { assign } from '../public/logica/preguntas.js';
 import { decksFor } from '../public/logica/cartas.js';
 import { decks } from '../public/data/cartas.js';
+import { levels } from '../public/data/probable.js';
 
 const until = async (check) => {
   for (let i = 0; i < 300; i++) {
@@ -123,20 +124,65 @@ test('preguntas: si se acaba el tiempo hay castigo', async (t) => {
   assert.ok(view(clients[0]).current.punishment);
 });
 
-test('quién es más probable: cuenta los votos', async (t) => {
+test('quién es más probable: cuenta los votos y nadie se señala solo', (t) => {
   const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
-  clients[0].send('startGame', { gameId: 'probable' });
-  await phase(clients, 'vote');
-  for (const c of clients) await c.act({ type: 'vote', target: clients[1].state.you });
-  await phase(clients, 'result');
-  assert.deepEqual(view(clients[0]).results, [{ name: 'Beto', votes: 3 }]);
+  const [ana, beto, caro] = clients;
+  ana.send('startGame', { gameId: 'probable', options: { especiales: 'no' } });
+  assert.match(beto.send('action', { type: 'vote', targets: [beto.state.you] }).error, /señalarte/);
+  for (const c of [ana, caro]) c.act({ type: 'vote', targets: [beto.state.you] });
+  beto.act({ type: 'vote', targets: [ana.state.you] });
+  assert.deepEqual(view(ana).results.map((r) => [r.name, r.votes]), [['Beto', 2], ['Ana', 1]]);
+});
+
+test('quién es más probable: desbloquea un nivel por mayoría', (t) => {
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  const [ana, beto, caro] = clients;
+  ana.send('startGame', { gameId: 'probable', options: { nivel: 'desbloqueo', especiales: 'no' } });
+  assert.deepEqual(view(ana).levelNames, ['Suave', 'Picante']);
+  ana.act({ type: 'skip' });
+  ana.act({ type: 'proposeUnlock' });
+  ana.act({ type: 'unlock', yes: true });
+  beto.act({ type: 'unlock', yes: true });
+  caro.act({ type: 'unlock', yes: false });
+  assert.deepEqual(view(ana).levelNames, ['Suave', 'Picante', 'Hardcore']);
+  assert.equal(view(ana).phase, 'vote');
+  assert.ok(levels[2].prompts.includes(view(ana).prompt), 'arranca con el nivel nuevo');
+});
+
+test('quién es más probable: las 8 especiales se pueden jugar', (t) => {
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  const [ana] = clients;
+  ana.send('startGame', { gameId: 'probable', options: { nivel: 'todos' } });
+  const seen = new Set();
+  for (let round = 0; round < 300; round++) {
+    const { special, avenger, picks } = view(ana);
+    seen.add(avenger ? 'vengando' : special?.id);
+    for (const c of clients) {
+      if (avenger && c.state.you !== avenger.id) continue;
+      const others = clients.map((x) => x.state.you).filter((id) => id !== c.state.you);
+      c.act({ type: 'vote', targets: others.slice(0, picks) });
+    }
+    assert.equal(view(ana).phase, 'result');
+    assert.equal(!!view(ana).results[0].by, special?.id === 'tribunal');
+    ana.act({ type: 'next' });
+  }
+  for (const id of ['unanime', 'auto', 'defiendete', 'venganza', 'vengando', 'tribunal', 'confesion', 'roles', 'doble']) {
+    assert.ok(seen.has(id), id);
+  }
+});
+
+test('las preguntas salen completas del documento', () => {
+  assert.deepEqual(levels.map((l) => l.prompts.length), [25, 25, 25, 25, 25, 25]);
+  assert.equal(levels[0].prompts[0], '¿Quién es más probable que llegue tarde incluso a su propia boda?');
+  assert.equal(levels[4].prompts[0], '¿Quién es la persona menos confiable de este grupo?');
 });
 
 test('quien se desconecta no traba la ronda y puede volver', async (t) => {
   const { room, clients } = setup(t, ['Ana', 'Beto', 'Caro'], { graceMs: 30 });
   const [ana, beto, caro] = clients;
-  ana.send('startGame', { gameId: 'probable' });
-  for (const c of [ana, beto]) c.act({ type: 'vote', target: ana.state.you });
+  ana.send('startGame', { gameId: 'probable', options: { especiales: 'no' } });
+  ana.act({ type: 'vote', targets: [beto.state.you] });
+  beto.act({ type: 'vote', targets: [ana.state.you] });
   room.disconnect(caro.token, caro);
   await phase([ana, beto], 'result');
 

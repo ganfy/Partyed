@@ -8,7 +8,7 @@ Juegos de fiesta multijugador. Alguien crea una sala, comparte el código (o el 
 | --- | --- | --- |
 | Cartas incómodas | 3+ | Completar la frase con cartas o en modo libre. Decide un juez que rota o votan todos. |
 | Preguntas anónimas | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo: al azar o escrito por el grupo. |
-| ¿Quién es más probable? | 3+ | Votación secreta. |
+| ¿Quién es más probable? | 3+ | Todos señalan a la vez. 6 niveles (desbloqueables por votación) y 8 cartas especiales. |
 
 ## Cómo se conectan
 
@@ -33,10 +33,9 @@ npm test
 
 ## Personalizar
 
-- Cartas: edita `docs/barajas.md` y corre `npm run cartas`
+- Cartas y preguntas de "¿Quién es más probable?": edita `docs/barajas.md` o `docs/probable.md` y corre `npm run cartas`
 - Cartas especiales: `public/data/especiales.js`
 - Castigos: `public/data/castigos.js` (o escríbelos al iniciar la partida)
-- Preguntas de "¿Quién es más probable?": `public/data/probable.js`
 
 ## Agregar un juego
 

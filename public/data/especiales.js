@@ -11,3 +11,15 @@ export const specials = [
   { name: "DIRECTOR'S CUT", text: 'El jugador puede añadir una frase adicional a su respuesta.' },
   { name: 'NPC', text: 'Todos deben jugar su carta más absurda.' },
 ];
+
+// Cartas especiales de docs/probable.md.
+export const probableSpecials = [
+  { id: 'unanime', name: 'Unánime', text: 'Todos deben señalar a la misma persona o explicar sus diferencias.' },
+  { id: 'auto', name: 'Autoincriminación', text: 'Todos pueden señalarse a sí mismos.' },
+  { id: 'defiendete', name: 'Defiéndete', text: 'La persona más señalada tiene 30 segundos para defenderse.' },
+  { id: 'venganza', name: 'Venganza', text: 'La persona más señalada elige a quién señalar en la siguiente ronda.' },
+  { id: 'tribunal', name: 'El tribunal', text: 'La persona señalada puede interrogar a quienes la señalaron.' },
+  { id: 'confesion', name: 'Confesión', text: 'La persona más señalada debe contar si la acusación tiene algo de verdad.' },
+  { id: 'roles', name: 'Cambio de roles', text: 'Señala a quien crees que te señalaría a ti.' },
+  { id: 'doble', name: 'Doble exposición', text: 'Elige dos personas en lugar de una.' },
+];
