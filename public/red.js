@@ -7,6 +7,9 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const PING_MS = 4000;
 const DEAD_MS = 13_000;
 const SAVE_KEY = 'partyed:sala';
+const NOT_FOUND = 'No encuentro esa sala. Revisa el código y que quien la creó tenga Partyed abierto en pantalla.';
+const BLOCKED =
+  'La sala no respondió por conexión directa: alguna de las dos redes la bloquea. Prueben en la misma wifi o con los datos del celular.';
 
 // Solo en desarrollo local se puede apuntar a otro intermediario: ?broker=9000
 function peerOptions() {
@@ -14,6 +17,10 @@ function peerOptions() {
   return port && ['localhost', '127.0.0.1'].includes(location.hostname)
     ? { host: location.hostname, port, path: '/', secure: false }
     : {};
+}
+
+function revive(peer) {
+  if (!peer.destroyed && peer.disconnected) peer.reconnect();
 }
 
 function openPeer(id) {
@@ -30,7 +37,7 @@ function openPeer(id) {
       clearTimeout(timer);
       peer.off('error', fail);
       // Si se cae la conexión con el intermediario, se recupera sola.
-      peer.on('disconnected', () => !peer.destroyed && peer.reconnect());
+      peer.on('disconnected', () => setTimeout(() => revive(peer), 2000));
       peer.on('error', (error) => console.warn('PeerJS', error.type));
       resolve(peer);
     });
@@ -52,7 +59,7 @@ export function savedRoom(code) {
 }
 
 // El dispositivo anfitrión: guarda la sala y atiende a los demás.
-export async function host({ token, name, saved, onState }) {
+export async function host({ token, name, saved, onState, onStatus }) {
   let room;
   let peer;
   const links = new Map(); // conexión -> { token, seen }
@@ -88,7 +95,7 @@ export async function host({ token, name, saved, onState }) {
   room = saved ? Room.restore(saved, options) : new Room({ ...options, code });
   room.join(token, name, 'local');
 
-  peer.on('connection', (connection) => {
+  const serve = (connection) => {
     const link = { token: null, seen: Date.now() };
     links.set(connection, link);
     connection.on('data', (message) => {
@@ -108,7 +115,34 @@ export async function host({ token, name, saved, onState }) {
     });
     connection.on('close', () => drop(connection));
     connection.on('error', () => drop(connection));
-  });
+  };
+  peer.on('connection', serve);
+
+  // Sin el intermediario la partida sigue, pero nadie nuevo puede entrar: hay que volver.
+  let opening = false;
+  let closed = false;
+  async function keepReachable() {
+    if (closed) return;
+    revive(peer);
+    if (peer.destroyed && !opening) {
+      opening = true;
+      try {
+        peer = await openPeer(PREFIX + room.code);
+        peer.on('connection', serve);
+      } catch (error) {
+        console.warn('PeerJS', error.type);
+      }
+      opening = false;
+    }
+    const down = peer.destroyed || peer.disconnected;
+    onStatus(down ? 'Reconectando… por ahora nadie nuevo puede entrar.' : '');
+  }
+
+  // Al volver de otra app (p. ej. de enviar la invitación) la conexión puede haber muerto sin avisar.
+  const onVisible = () => {
+    if (document.visibilityState === 'visible' && !peer.destroyed && !peer.disconnected) peer.disconnect();
+  };
+  document.addEventListener('visibilitychange', onVisible);
 
   function drop(connection) {
     const link = links.get(connection);
@@ -122,6 +156,7 @@ export async function host({ token, name, saved, onState }) {
     for (const [connection, link] of links) {
       if (Date.now() - link.seen > DEAD_MS) drop(connection);
     }
+    keepReachable();
   }, PING_MS);
 
   return {
@@ -136,6 +171,8 @@ export async function host({ token, name, saved, onState }) {
       }
     },
     close() {
+      closed = true;
+      document.removeEventListener('visibilitychange', onVisible);
       clearInterval(watchdog);
       for (const connection of links.keys()) {
         if (connection.open) connection.send({ t: 'closed' });
@@ -179,12 +216,13 @@ export async function guest({ token, name, code, onState, onStatus, onClosed }) 
         peer.off('error', onError);
         resolve(reply);
       };
-      const missing = () => done({ ok: false, error: 'No encuentro esa sala. ¿El código está bien y su creador la tiene abierta?' });
-      const onError = (error) => error.type === 'peer-unavailable' && missing();
+      const onError = (error) =>
+        error.type === 'peer-unavailable' && done({ ok: false, missing: true, error: NOT_FOUND });
+      // La sala respondió o no, pero el canal directo no llegó a abrirse.
       const timer = setTimeout(() => {
         next.close();
-        missing();
-      }, 10_000);
+        done({ ok: false, error: BLOCKED });
+      }, 15_000);
       peer.on('error', onError);
       next.on('data', (message) => {
         seen = Date.now();
@@ -221,7 +259,12 @@ export async function guest({ token, name, code, onState, onStatus, onClosed }) 
   }
 
   connecting = true;
-  const reply = await connect();
+  let reply = await connect();
+  // Quien creó la sala puede estar un momento en otra app: se insiste antes de rendirse.
+  for (let i = 0; i < 2 && reply.missing; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    reply = await connect();
+  }
   connecting = false;
   if (!reply.ok) {
     stop();

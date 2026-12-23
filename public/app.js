@@ -207,7 +207,7 @@ function App() {
     const saved = code && savedRoom(code);
     try {
       session.current = !code || saved
-        ? await host({ ...common, saved })
+        ? await host({ ...common, saved, onStatus: setStatus })
         : await guest({
             ...common,
             code,
@@ -255,7 +255,7 @@ function App() {
 
   useEffect(() => {
     if (!error) return;
-    const timer = setTimeout(() => setError(''), 5000);
+    const timer = setTimeout(() => setError(''), 12_000);
     return () => clearTimeout(timer);
   }, [error]);
 
