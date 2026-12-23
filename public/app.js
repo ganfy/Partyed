@@ -4,6 +4,7 @@ import * as preguntas from './pantallas/preguntas.js';
 import * as probable from './pantallas/probable.js';
 import * as sinsalida from './pantallas/sinsalida.js';
 import { Help } from './lib.js';
+import { Icon, Logo, Mascot } from './arte.js';
 import { guest, host, savedRoom } from './red.js';
 
 const screens = { cartas, preguntas, probable, sinsalida };
@@ -37,8 +38,8 @@ function Home({ enter, busy }) {
 
   return html`
     <div class="home">
-    <h1>Partyed</h1>
-    <p class="muted">Juegos de fiesta, cada quien desde su celular.</p>
+    <${Logo} />
+    <p class="muted center">Juegos de fiesta, cada quien desde su celular.</p>
     <div class="panel stack">
       <input placeholder="Tu nombre" maxlength="20" value=${name} onInput=${(e) => setName(e.target.value)} />
       <form class="stack" onSubmit=${(e) => { e.preventDefault(); enter(name.trim(), code); }}>
@@ -53,10 +54,10 @@ function Home({ enter, busy }) {
 }
 
 const tiles = {
-  cartas: { color: '#ffcc3d', tagline: 'Completa la frase' },
+  cartas: { color: '#ffcc3d', tagline: 'Completa la frase sin pistas.' },
   probable: { color: '#ff7aa8', tagline: '¿Quién es más probable?' },
-  preguntas: { color: '#4ddcc4', tagline: 'Preguntas anónimas' },
-  sinsalida: { color: '#a995ff', tagline: 'Tu problema, tu solución' },
+  preguntas: { color: '#4ddcc4', tagline: 'Preguntas anónimas.' },
+  sinsalida: { color: '#a995ff', tagline: 'Tu problema, tu solución.' },
 };
 // Posición en la cuadrícula.
 const ORDER = ['cartas', 'probable', 'preguntas', 'sinsalida'];
@@ -69,7 +70,11 @@ function Settings({ game, count, run, close }) {
   return html`
     <div class="overlay" style=${{ '--accent': tiles[game.id].color }} onClick=${close}>
       <div class="panel stack" role="dialog" aria-label=${game.name} onClick=${(e) => e.stopPropagation()}>
-        <div><h2>${game.name}</h2><p class="muted">${game.description}</p></div>
+        <button class="close" aria-label="Cerrar" onClick=${close}>✕</button>
+        <div class="settings-head">
+          <${Icon} id=${game.id} />
+          <div><h2>${game.name}</h2><p class="muted">${game.description}</p></div>
+        </div>
         ${fields.map((f) => html`
           <label key=${f.key}>
             <span class="muted">${f.label}</span>
@@ -79,28 +84,37 @@ function Settings({ game, count, run, close }) {
                   ${f.choices.map(([value, label]) => html`<option value=${value}>${label}</option>`)}
                 </select>`}
           </label>`)}
+        <div class="actions">
         <button disabled=${count < game.minPlayers} onClick=${() => run('startGame', { gameId: game.id, options: values })}>
           ${count < game.minPlayers ? `Faltan jugadores (mínimo ${game.minPlayers})` : 'Jugar'}
         </button>
         <button class="secondary" onClick=${close}>Volver</button>
+        </div>
       </div>
     </div>`;
 }
 
-function Lobby({ games, count, isHost, hostName, run }) {
+function Lobby({ games, count, isHost, hostName, myName, run }) {
   const [chosen, setChosen] = useState(null);
   const sorted = [...games].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   const game = games.find((g) => g.id === chosen);
 
   return html`
-    <p class="muted center">${isHost ? 'Elige un juego' : `Esperando a que ${hostName} elija un juego…`}</p>
+    <div class="welcome">
+      <h1>¡Hola, ${myName}!</h1>
+      <p>${isHost ? '¿Qué juego quieres jugar hoy?' : `Esperando a que ${hostName} elija un juego…`}</p>
+    </div>
     <div class="grid">
       ${sorted.map((g) => html`
         <div key=${g.id} class="tile" style=${{ '--accent': tiles[g.id].color }}>
           <button class="pick" disabled=${!isHost} onClick=${() => setChosen(g.id)}>
-            <span class="name">${g.name}</span>
-            <span class="tagline">${tiles[g.id].tagline}</span>
-            <span class="people">${g.minPlayers}+ personas</span>
+            <${Icon} id=${g.id} />
+            <span class="info">
+              <span class="name">${g.name}</span>
+              <span class="tagline">${tiles[g.id].tagline}</span>
+              <span class="people">${g.minPlayers}+ personas</span>
+            </span>
+            ${isHost && html`<span class="go" aria-hidden="true">›</span>`}
           </button>
           <${Help} name=${g.name} steps=${screens[g.id].help} />
         </div>`)}
@@ -112,20 +126,22 @@ function Room({ room, run, leave }) {
   const isHost = room.you === room.hostId;
   const [copied, setCopied] = useState(false);
   const hostName = room.players.find((p) => p.id === room.hostId)?.name;
+  const myName = room.players.find((p) => p.id === room.you)?.name;
 
   const share = async () => {
     const url = location.href;
-    if (navigator.share) return navigator.share({ title: 'Partyed', url }).catch(() => {});
+    if (navigator.share) return navigator.share({ title: 'MGAN', url }).catch(() => {});
     await navigator.clipboard?.writeText(url);
     setCopied(true);
   };
 
   const send = async (message) => (await run('action', message)).ok;
+  const home = () => run('endGame', {});
   const screen = room.game && screens[room.game.id];
 
-  return html`
+  const access = html`
     <div class="row">
-      <div><div class="muted">Sala</div><div class="code">${room.code}</div></div>
+      <div class="room-code"><span class="muted">Sala</span> <span class="code">${room.code}</span></div>
       <div class="row">
         <button class="secondary small" onClick=${share}>${copied ? 'Copiado ✔' : 'Invitar'}</button>
         <button class="secondary small" onClick=${leave}>${isHost ? 'Cerrar sala' : 'Salir'}</button>
@@ -134,24 +150,39 @@ function Room({ room, run, leave }) {
     <div class="chips">
       ${room.players.map((p) => html`
         <span key=${p.id} class=${p.online ? 'chip' : 'chip offline'}>${p.id === room.hostId ? '👑 ' : ''}${p.name}</span>`)}
-    </div>
+    </div>`;
 
-    ${screen
-      ? html`
-          <section style=${{ '--accent': tiles[room.game.id].color }}>
-            <div class="row game-title">
-              <h2>${room.game.name}</h2>
-              <div class="row">
-                ${isHost && html`<button class="secondary small" onClick=${() => run('endGame', {})}>Cambiar juego</button>`}
-                <${Help} key=${room.game.id} name=${room.game.name} steps=${screen.help} />
-              </div>
-            </div>
-            <div class="stage">
-              <${screen.View} key=${room.game.id} view=${room.game.view} me=${room.you} isHost=${isHost} players=${room.players} send=${send} />
-            </div>
-          </section>`
-      : html`<${Lobby} games=${room.games} count=${room.players.filter((p) => p.online).length}
-          isHost=${isHost} hostName=${hostName} run=${run} />`}`;
+  if (!screen) {
+    return html`
+      <div class="shell">
+        <aside>
+          <${Logo} />
+          <div class="nav-item">⌂ Inicio</div>
+          <${Mascot} />
+        </aside>
+        <div>
+          <div class="mobile-logo"><${Logo} /></div>
+          ${access}
+          <${Lobby} games=${room.games} count=${room.players.filter((p) => p.online).length}
+            isHost=${isHost} hostName=${hostName} myName=${myName} run=${run} />
+        </div>
+      </div>`;
+  }
+
+  return html`
+    <header class="topbar" style=${{ '--accent': tiles[room.game.id].color }}>
+      <${Logo} />
+      <h2>${room.game.name}</h2>
+      <div class="row">
+        ${isHost && html`<button class="secondary small" onClick=${home}>Cambiar juego ⇄</button>`}
+        <${Help} key=${room.game.id} name=${room.game.name} steps=${screen.help} />
+      </div>
+    </header>
+    ${access}
+    <div class="stage" style=${{ '--accent': tiles[room.game.id].color }}>
+      <${screen.View} key=${room.game.id} view=${room.game.view} me=${room.you} isHost=${isHost}
+        players=${room.players} send=${send} onHome=${home} />
+    </div>`;
 }
 
 function App() {

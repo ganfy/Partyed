@@ -1,4 +1,4 @@
-# Partyed
+# MGAN (Partyed)
 
 Juegos de fiesta multijugador. Alguien crea una sala, comparte el código (o el enlace) y cada quien juega desde su celular.
 

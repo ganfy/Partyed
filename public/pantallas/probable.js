@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact.js';
 import { Countdown, Force, Waiting } from '../lib.js';
+import { Crown } from '../arte.js';
 
 export const help = [
   "Sale una pregunta y todos señalan a la vez a quien mejor encaje.",
@@ -38,7 +39,7 @@ export function View({ view, me, isHost, players, send }) {
   };
 
   return html`
-    <p class="muted">Ronda ${view.round} · ${view.levelNames.join(', ')}</p>
+    <p class="muted round">Ronda ${view.round} · ${view.levelNames.join(', ')}</p>
     ${special && html`<div class="panel special"><strong>★ ${special.name}</strong><p>${special.text}</p></div>`}
     ${view.avenger && html`
       <div class="panel special"><strong>★ Venganza de ${view.avenger.name}</strong><p>Esta ronda solo señala ${view.avenger.name}.</p></div>`}
@@ -59,8 +60,8 @@ export function View({ view, me, isHost, players, send }) {
       <div class="panel stack">
         ${view.results.length
           ? view.results.map((r) => html`
-              <div key=${r.id}>
-                <div class="row"><span>${r.name}</span><strong>${r.votes} 🗳</strong></div>
+              <div key=${r.id} class=${r.votes === view.results[0].votes ? 'leader' : ''}>
+                <div class="row"><span>${r.votes === view.results[0].votes && html`<${Crown} />`} ${r.name}</span><strong>${r.votes} 🗳</strong></div>
                 ${r.by && html`<div class="muted">Señalado por: ${r.by.join(', ')}</div>`}
               </div>`)
           : html`<p>Nadie votó.</p>`}

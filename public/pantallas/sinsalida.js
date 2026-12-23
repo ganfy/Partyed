@@ -1,5 +1,6 @@
 import { html, useState } from '../vendor/preact.js';
-import { Countdown, Force, Waiting } from '../lib.js';
+import { Countdown, Force, Progress, Waiting } from '../lib.js';
+import { Champion, RoundWinner } from '../fiesta.js';
 
 export const help = [
   'Quien lee saca un problema y lo lee en voz alta.',
@@ -19,7 +20,7 @@ export const options = [
   { key: 'twists', label: 'Cartas de giro', value: 'si', choices: [['si', 'Sí'], ['no', 'No']] },
 ];
 
-export function View({ view, me, isHost, players, send }) {
+export function View({ view, me, isHost, players, send, onHome }) {
   const [draft, setDraft] = useState({ key: '', text: '' });
   const key = `${view.round}:${view.phase}`;
   const text = draft.key === key ? draft.text : '';
@@ -47,12 +48,20 @@ export function View({ view, me, isHost, players, send }) {
   const clock = (onEnd) => view.secondsLeft !== null && html`
     <${Countdown} key=${`${key}:${view.speaker?.id}`} seconds=${view.secondsLeft} onEnd=${onEnd} />`;
 
+  if (view.phase === 'over') {
+    // En voz alta la "solución" es solo el nombre de quien habló.
+    const solutions = view.how === 'voz' ? [] : view.table.filter((e) => e.winner).map((e) => e.text);
+    return html`<${Champion} game="Sin Salida" players=${players} scores=${view.scores}
+      answers=${solutions} answersLabel="La solución que cerró la partida" isHost=${isHost} onHome=${onHome} />`;
+  }
+
   return html`
-    <p class="muted">Ronda ${view.round} · ${view.level.join(', ')} · ${reading ? 'Tú lees' : `Lee ${readerName}`} · a ${view.goal} puntos</p>
+    <p class="muted round">Ronda ${view.round} · ${view.level.join(', ')} · ${reading ? 'Tú lees' : `Lee ${readerName}`} · a ${view.goal} puntos</p>
     ${view.twist && html`<div class="panel special"><strong>★ ${view.twist.name}</strong><p>${view.twist.text}</p></div>`}
     <div class="black">${view.problem}
       ${view.note && html`<p class="twist">+ ${view.note}</p>`}
       ${view.complication && html`<p class="twist">¡Ojo! ${view.complication}</p>`}
+      <${Progress} scores=${view.scores} goal=${view.goal} />
     </div>
 
     ${(view.phase === 'note' || view.phase === 'complicate') && html`
@@ -102,15 +111,13 @@ export function View({ view, me, isHost, players, send }) {
         <${Force} isHost=${isHost} send=${send} label="Cerrar votación" />
       </div>`}
 
-    ${(view.phase === 'result' || view.phase === 'over') && html`
+    ${view.phase === 'result' && html`
       <div class="stack">
-        <h2>${view.phase === 'over'
-          ? `🏆 Fin: gana ${scores.filter((p) => p.points === scores[0].points).map((p) => p.name).join(' y ')}`
-          : `Punto para ${winners}`}</h2>
+        <${RoundWinner} key=${view.round} names=${winners} />
         ${view.table.map((e) => html`
           <div key=${e.id} class=${e.winner ? 'white winner' : 'white'}>${e.text}${e.patch && html`<div>↳ ${e.patch}</div>`}
             <div class="muted dark">${view.how === 'voz' ? '' : `${e.author} · `}${e.votes} 🗳</div></div>`)}
-        ${view.phase === 'result' && (reading || isHost) && html`<button onClick=${() => send({ type: 'next' })}>Siguiente problema</button>`}
+        ${(reading || isHost) && html`<button onClick=${() => send({ type: 'next' })}>Siguiente problema</button>`}
       </div>`}
 
     <div class="panel scores">

@@ -66,7 +66,7 @@ export function View({ view, me, isHost, send }) {
   }
 
   return html`
-    <p class="muted">Pregunta ${view.number} de ${view.total} · ${mine ? 'te toca' : `responde ${current.targetName}`}</p>
+    <p class="muted round">Pregunta ${view.number} de ${view.total} · ${mine ? 'te toca' : `responde ${current.targetName}`}</p>
     <div class="black">${current.text}</div>
 
     ${view.phase === 'turn' && html`

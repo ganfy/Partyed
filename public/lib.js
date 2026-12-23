@@ -46,3 +46,13 @@ export function Help({ name, steps }) {
         </div>
       </div>`}`;
 }
+
+// Cuánto le falta a quien va primero.
+export function Progress({ scores, goal }) {
+  const best = Math.max(0, ...Object.values(scores));
+  return html`
+    <div class="progress" title="Puntos de quien va primero">
+      <span>${best} / ${goal}</span>
+      <div><i style=${{ width: `${Math.min(100, (best / goal) * 100)}%` }} /></div>
+    </div>`;
+}
