@@ -1,4 +1,4 @@
-"""Recorta las ilustraciones de MGAN desde los píxeles originales.
+"""Recorta las ilustraciones de Partyed desde los píxeles originales.
 
 Los PNG exportados traen una transparencia que borra parte de las líneas, así que
 se ignora y se vuelve a calcular: la figura es lo blanco más el contorno negro,

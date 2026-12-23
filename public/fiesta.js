@@ -36,7 +36,7 @@ export function Champion({ game, players, scores, answers, answersLabel, isHost,
   const names = champions.map((p) => p.name).join(' y ');
 
   const share = async () => {
-    const text = `${names} ganó ${game} en MGAN con ${best} puntos 🏆`;
+    const text = `${names} ganó ${game} en Partyed con ${best} puntos 🏆`;
     if (navigator.share) return navigator.share({ text }).catch(() => {});
     await navigator.clipboard?.writeText(text);
     setShared(true);

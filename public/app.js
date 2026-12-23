@@ -130,7 +130,7 @@ function Room({ room, run, leave }) {
 
   const share = async () => {
     const url = location.href;
-    if (navigator.share) return navigator.share({ title: 'MGAN', url }).catch(() => {});
+    if (navigator.share) return navigator.share({ title: 'Partyed', url }).catch(() => {});
     await navigator.clipboard?.writeText(url);
     setCopied(true);
   };
