@@ -4,7 +4,7 @@ import * as preguntas from './pantallas/preguntas.js';
 import * as probable from './pantallas/probable.js';
 import * as sinsalida from './pantallas/sinsalida.js';
 import { Help } from './lib.js';
-import { Icon, Logo, Mascot } from './arte.js';
+import { HomeGlyph, Icon, Logo, Mascot, NextGlyph } from './arte.js';
 import { guest, host, savedRoom } from './red.js';
 
 const screens = { cartas, preguntas, probable, sinsalida };
@@ -114,7 +114,7 @@ function Lobby({ games, count, isHost, hostName, myName, run }) {
               <span class="tagline">${tiles[g.id].tagline}</span>
               <span class="people">${g.minPlayers}+ personas</span>
             </span>
-            ${isHost && html`<span class="go" aria-hidden="true">›</span>`}
+            ${isHost && html`<span class="go" aria-hidden="true"><${NextGlyph} /></span>`}
           </button>
           <${Help} name=${g.name} steps=${screens[g.id].help} />
         </div>`)}
@@ -157,7 +157,7 @@ function Room({ room, run, leave }) {
       <div class="shell">
         <aside>
           <${Logo} />
-          <div class="nav-item">⌂ Inicio</div>
+          <div class="nav-item"><${HomeGlyph} /> Inicio</div>
           <${Mascot} />
         </aside>
         <div>

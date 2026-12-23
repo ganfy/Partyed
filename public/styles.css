@@ -72,7 +72,8 @@ button.small { width: auto; padding: 6px 14px; font-size: 0.85rem; border-radius
 .tile .name { font-size: 1.35rem; font-weight: 900; line-height: 1.15; }
 .tile .tagline { font-size: 0.9rem; font-weight: 500; }
 .tile .people { font-size: 0.72rem; font-weight: 600; opacity: 0.7; }
-.tile .go { position: absolute; right: 14px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--accent); display: grid; place-items: center; font-size: 1.5rem; line-height: 1; padding-bottom: 4px; }
+.tile .go { position: absolute; right: 14px; bottom: 12px; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--accent); display: grid; place-items: center; }
+.glyph { width: 18px; height: 18px; display: block; }
 .tile > button.help { position: absolute; top: 10px; right: 14px; width: 28px; height: 28px; color: var(--ink); border: 2px solid var(--ink); background: transparent; box-shadow: none; }
 button.help { width: 32px; height: 32px; flex: none; padding: 0; border-radius: 50%; background: transparent; border-color: var(--accent); color: var(--accent); box-shadow: none; }
 
@@ -137,6 +138,8 @@ div.white { border-radius: 14px; padding: 12px; }
   .shell { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 32px; }
   .shell > aside { display: flex; flex-direction: column; gap: 28px; border-right: 1px solid var(--line); padding-right: 24px; min-height: calc(100vh - 72px); }
   .shell > aside .logo { font-size: 1.7rem; }
+  
+  .nav-item { display: flex; align-items: center; gap: 10px; }
   .nav-item { background: #ffcc3d; color: var(--ink); font-weight: 800; border-radius: 16px; padding: 10px 16px; }
   .mascot { margin-top: auto; text-align: center; font-size: 0.9rem; }
   .mascot img { width: 160px; }

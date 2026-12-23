@@ -13,3 +13,8 @@ export const Mascot = () => html`
     <p>Piensa. Elige. Juega.</p>
   </div>`;
 export const Trophy = () => img('trofeo', 'trophy');
+
+const glyph = (className, path) => html`
+  <svg class=${className} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d=${path} /></svg>`;
+export const HomeGlyph = () => glyph('glyph', 'M3 11l9-8 9 8M5.5 9.500V20h13V9.500');
+export const NextGlyph = () => glyph('glyph', 'M9 5l7 7-7 7');
