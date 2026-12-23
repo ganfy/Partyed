@@ -1,4 +1,4 @@
-import { html, useEffect, useState } from '/vendor/preact.js';
+import { html, useEffect, useState } from './vendor/preact.js';
 
 export function Waiting({ names, text = 'Esperando a' }) {
   if (!names.length) return null;

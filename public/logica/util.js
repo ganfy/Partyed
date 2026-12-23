@@ -28,11 +28,12 @@ export function clampInt(value, min, max, fallback) {
   return Math.min(max, Math.max(min, n));
 }
 
-// Mazo que se rebaraja solo cuando se acaba.
-export function deck(cards) {
-  let pile = [];
-  return () => {
-    if (!pile.length) pile = shuffle(cards);
-    return pile.pop();
-  };
+// Saca una carta de state[key] y lo rebaraja cuando se acaba. Todo es JSON, así la partida se puede guardar.
+export function draw(state, key, cards) {
+  if (!state[key]?.length) state[key] = shuffle(cards);
+  return state[key].pop();
+}
+
+export function randomId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
 }

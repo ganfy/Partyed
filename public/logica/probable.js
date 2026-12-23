@@ -1,9 +1,9 @@
 import { likelyPrompts } from '../data/probable.js';
-import { deck, fail } from '../util.js';
+import { draw, fail } from './util.js';
 
 function nextRound(state) {
   state.round += 1;
-  state.prompt = state.draw();
+  state.prompt = draw(state, 'pile', likelyPrompts);
   state.votes = {};
   state.phase = 'vote';
 }
@@ -23,7 +23,7 @@ export default {
   minPlayers: 3,
 
   create() {
-    const state = { draw: deck(likelyPrompts), round: 0 };
+    const state = { pile: [], round: 0 };
     nextRound(state);
     return state;
   },

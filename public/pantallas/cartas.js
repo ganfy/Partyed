@@ -1,13 +1,27 @@
-import { html, useState } from '/vendor/preact.js';
-import { Force, Waiting } from '/lib.js';
+import { html, useState } from '../vendor/preact.js';
+import { Force, Waiting } from '../lib.js';
 
 export const options = [
   { key: 'mode', label: 'Modo', value: 'opciones', choices: [['opciones', 'Con opciones (cartas)'], ['libre', 'Completar libre']] },
+  { key: 'baraja', label: 'Baraja (contenido para adultos)', value: 'media', choices: [['media', 'Media: picante'], ['hardcore', 'Hardcore: sin censura (18+)'], ['pop', 'Cultura pop y caos'], ['mixto', 'Mixto: todas, incluye laboral (18+)'], ['escalada', 'Escalada: de media a todo (18+)']] },
+  { key: 'laboral', label: 'Expansión laboral', value: 'no', choices: [['no', 'No'], ['si', 'Sí']] },
+  { key: 'especiales', label: 'Cartas especiales', value: 'si', choices: [['si', 'Sí'], ['no', 'No']] },
   { key: 'goal', label: 'Puntos para ganar', value: '5', choices: [['3', '3'], ['5', '5'], ['7', '7'], ['10', '10']] },
 ];
 
 export function View({ view, me, isHost, players, send }) {
   const [text, setText] = useState('');
+  const [selected, setSelected] = useState([]);
+  const double = view.special?.effect === 'double';
+  // Solo cuentan las seleccionadas que siguen en la mano.
+  const picked = selected.filter((id) => view.hand.some((c) => c.id === id));
+  const play = async (cardIds) => {
+    if (await send({ type: 'answer', cardIds })) setSelected([]);
+  };
+  const tap = (id) => {
+    if (!double) return play([id]);
+    setSelected(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-2));
+  };
   const judging = view.judge === me;
   const judgeName = players.find((p) => p.id === view.judge)?.name ?? '…';
   const winner = view.table.find((e) => e.winner);
@@ -22,6 +36,8 @@ export function View({ view, me, isHost, players, send }) {
 
   return html`
     <p class="muted">Ronda ${view.round} · ${judging ? 'Tú juzgas' : `Juzga ${judgeName}`} · a ${view.goal} puntos</p>
+    ${view.special && html`
+      <div class="panel special"><strong>★ ${view.special.name}</strong><p>${view.special.text}</p></div>`}
     <div class="black">${view.prompt}</div>
 
     ${view.phase === 'answer' && html`
@@ -34,7 +50,9 @@ export function View({ view, me, isHost, players, send }) {
             <button disabled=${!text.trim()}>Enviar</button>
           </form>`}
         ${!judging && !view.myAnswer && view.mode === 'opciones' && view.hand.map((card) => html`
-          <button key=${card.id} class="white" onClick=${() => send({ type: 'answer', cardId: card.id })}>${card.text}</button>`)}
+          <button key=${card.id} class=${picked.includes(card.id) ? 'white winner' : 'white'} onClick=${() => tap(card.id)}>${card.text}</button>`)}
+        ${!judging && !view.myAnswer && double && html`
+          <button disabled=${!picked.length} onClick=${() => play(picked)}>Jugar ${picked.length === 2 ? 'las dos' : 'la elegida'}</button>`}
         <${Waiting} names=${view.waiting} />
         <${Force} isHost=${isHost} send=${send} label="Seguir sin esperar" />
       </div>`}

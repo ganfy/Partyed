@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { io as connect } from 'socket.io-client';
-import { createApp } from '../server/index.js';
-import { assign } from '../server/games/preguntas.js';
+import { Room } from '../public/sala.js';
+import { assign } from '../public/logica/preguntas.js';
+import { decksFor } from '../public/logica/cartas.js';
+import { decks } from '../public/data/cartas.js';
 
 const until = async (check) => {
   for (let i = 0; i < 300; i++) {
@@ -12,51 +13,41 @@ const until = async (check) => {
   throw new Error('tiempo agotado');
 };
 
-async function setup(t, names, options = {}) {
-  const app = createApp(options);
-  await new Promise((r) => app.http.listen(0, r));
-  const url = `http://localhost:${app.http.address().port}`;
-  const clients = [];
-  t.after(() => {
-    clients.forEach((c) => c.socket.close());
-    app.close();
-  });
-
-  let code;
-  for (const name of names) {
-    const socket = connect(url, { transports: ['websocket'] });
-    const client = { socket, token: `token-de-prueba-${name}`, state: null };
-    client.send = (event, payload) => new Promise((r) => socket.emit(event, payload, r));
-    client.act = async (message) => {
-      const reply = await client.send('action', message);
-      assert.equal(reply.error, undefined);
+function setup(t, names, options = {}) {
+  const send = (client, state) => (client.state = structuredClone(state));
+  const room = new Room({ code: 'ABCD', send, ...options });
+  const clients = names.map((name) => {
+    const client = { name, token: `token-de-prueba-${name}`, state: null };
+    client.send = (event, payload) => {
+      try {
+        room.handle(client, client.token, event, payload);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error.message };
+      }
     };
-    socket.on('state', (s) => (client.state = s));
-    clients.push(client);
-    const reply = await client.send(code ? 'join' : 'create', { token: client.token, name, code });
-    assert.equal(reply.ok, true);
-    code ??= reply.code;
-  }
-  await until(() => clients.every((c) => c.state?.players.length === names.length));
-  return { app, url, code, clients };
+    client.act = (message) => assert.equal(client.send('action', message).error, undefined);
+    assert.equal(client.send('join', { token: client.token, name }).error, undefined);
+    return client;
+  });
+  t.after(() => room.dispose());
+  return { room, clients };
 }
 
 const view = (c) => c.state.game.view;
 const phase = (clients, name) => until(() => clients.every((c) => c.state.game?.view.phase === name));
 
-test('salas: código inválido, nombre repetido y permisos', async (t) => {
-  const { code, clients } = await setup(t, ['Ana', 'Beto']);
+test('salas: nombre repetido y permisos', (t) => {
+  const { clients } = setup(t, ['Ana', 'Beto']);
   const [ana, beto] = clients;
-  assert.equal((await beto.send('join', { token: beto.token, name: 'x', code: 'ZZZZZ' })).ok, false);
-  const repeated = await beto.send('join', { token: 'otro-token-distinto-1', name: 'ana', code });
-  assert.match(repeated.error, /nombre/);
-  assert.match((await beto.send('startGame', { gameId: 'preguntas' })).error, /creó la sala/);
-  assert.match((await ana.send('startGame', { gameId: 'cartas' })).error, /al menos 3/);
+  assert.match(beto.send('join', { token: 'otro-token-distinto-1', name: 'ana' }).error, /nombre/);
+  assert.match(beto.send('startGame', { gameId: 'preguntas' }).error, /creó la sala/);
+  assert.match(ana.send('startGame', { gameId: 'cartas' }).error, /al menos 3/);
 });
 
 test('cartas con opciones: responder, juzgar y ganar', async (t) => {
-  const { clients } = await setup(t, ['Ana', 'Beto', 'Caro']);
-  await clients[0].send('startGame', { gameId: 'cartas', options: { mode: 'opciones', goal: 1 } });
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'cartas', options: { mode: 'opciones', goal: 1, especiales: 'no' } });
   await phase(clients, 'answer');
   const judge = clients.find((c) => c.state.you === view(c).judge);
   for (const c of clients.filter((c) => c !== judge)) {
@@ -71,8 +62,8 @@ test('cartas con opciones: responder, juzgar y ganar', async (t) => {
 });
 
 test('cartas en modo libre: pasa de ronda y rota el juez', async (t) => {
-  const { clients } = await setup(t, ['Ana', 'Beto', 'Caro']);
-  await clients[0].send('startGame', { gameId: 'cartas', options: { mode: 'libre' } });
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'cartas', options: { mode: 'libre', especiales: 'no' } });
   await phase(clients, 'answer');
   const first = view(clients[0]).judge;
   const judge = clients.find((c) => c.state.you === first);
@@ -86,8 +77,8 @@ test('cartas en modo libre: pasa de ronda y rota el juez', async (t) => {
 });
 
 test('preguntas: nadie recibe la suya, hay castigo y otra ronda', async (t) => {
-  const { clients } = await setup(t, ['Ana', 'Beto', 'Caro']);
-  await clients[0].send('startGame', { gameId: 'preguntas', options: { seconds: 0, punishments: 'Salta' } });
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'preguntas', options: { seconds: 0, punishments: 'Salta' } });
   await phase(clients, 'collect');
   for (const [i, c] of clients.entries()) await c.act({ type: 'submit', questions: [`pregunta ${i}`] });
 
@@ -112,8 +103,8 @@ test('preguntas: nadie recibe la suya, hay castigo y otra ronda', async (t) => {
 });
 
 test('preguntas: si se acaba el tiempo hay castigo', async (t) => {
-  const { clients } = await setup(t, ['Ana', 'Beto']);
-  await clients[0].send('startGame', { gameId: 'preguntas', options: { seconds: 1 } });
+  const { clients } = setup(t, ['Ana', 'Beto']);
+  clients[0].send('startGame', { gameId: 'preguntas', options: { seconds: 1 } });
   await phase(clients, 'collect');
   for (const c of clients) await c.act({ type: 'submit', questions: ['¿?'] });
   await phase(clients, 'reveal');
@@ -121,8 +112,8 @@ test('preguntas: si se acaba el tiempo hay castigo', async (t) => {
 });
 
 test('quién es más probable: cuenta los votos', async (t) => {
-  const { clients } = await setup(t, ['Ana', 'Beto', 'Caro']);
-  await clients[0].send('startGame', { gameId: 'probable' });
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'probable' });
   await phase(clients, 'vote');
   for (const c of clients) await c.act({ type: 'vote', target: clients[1].state.you });
   await phase(clients, 'result');
@@ -130,22 +121,59 @@ test('quién es más probable: cuenta los votos', async (t) => {
 });
 
 test('quien se desconecta no traba la ronda y puede volver', async (t) => {
-  const { url, code, clients } = await setup(t, ['Ana', 'Beto', 'Caro'], { graceMs: 30 });
+  const { room, clients } = setup(t, ['Ana', 'Beto', 'Caro'], { graceMs: 30 });
   const [ana, beto, caro] = clients;
-  await ana.send('startGame', { gameId: 'probable' });
-  await phase(clients, 'vote');
-  for (const c of [ana, beto]) await c.act({ type: 'vote', target: ana.state.you });
-  caro.socket.close();
+  ana.send('startGame', { gameId: 'probable' });
+  for (const c of [ana, beto]) c.act({ type: 'vote', target: ana.state.you });
+  room.disconnect(caro.token, caro);
   await phase([ana, beto], 'result');
 
-  const back = connect(url, { transports: ['websocket'] });
-  t.after(() => back.close());
+  const id = caro.state.you;
+  caro.send('join', { token: caro.token, name: 'Caro' });
+  assert.equal(caro.state.you, id);
+  assert.equal(caro.state.players.length, 3);
+});
+
+test('la sala se puede guardar y recuperar si el anfitrión recarga', (t) => {
+  const { room, clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'cartas' });
+  const hand = view(clients[1]).hand;
+  const saved = JSON.parse(JSON.stringify(room.snapshot()));
   let state;
-  back.on('state', (s) => (state = s));
-  await new Promise((r) => back.emit('join', { token: caro.token, name: 'Caro', code }, r));
-  await until(() => state);
-  assert.equal(state.you, caro.state.you);
-  assert.equal(state.players.length, 3);
+  const restored = Room.restore(saved, { send: (_, s) => (state = s) });
+  t.after(() => restored.dispose());
+  restored.join(clients[1].token, 'Beto', 'otra');
+  assert.equal(restored.code, 'ABCD');
+  assert.deepEqual(state.game.view.hand, hand);
+});
+
+test('las barajas salen completas del documento', () => {
+  const sizes = Object.fromEntries(Object.entries(decks).map(([n, d]) => [n, [d.black.length, d.white.length]]));
+  assert.deepEqual(sizes, { media: [30, 60], hardcore: [30, 70], pop: [30, 60], laboral: [20, 40] });
+});
+
+test('escalada suma barajas cada tres rondas', () => {
+  assert.deepEqual(decksFor('escalada', false, 3), ['media']);
+  assert.deepEqual(decksFor('escalada', false, 4), ['media', 'hardcore']);
+  assert.deepEqual(decksFor('escalada', true, 7), ['media', 'hardcore', 'pop', 'laboral']);
+});
+
+test('cartas especiales: se puede jugar toda una partida con ellas', (t) => {
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro']);
+  clients[0].send('startGame', { gameId: 'cartas', options: { goal: 20, baraja: 'escalada' } });
+  const seen = new Set();
+  while (view(clients[0]).phase !== 'over') {
+    const judge = clients.find((c) => c.state.you === view(c).judge);
+    const special = view(judge).special;
+    if (special) seen.add(special.name);
+    for (const c of clients.filter((c) => c !== judge)) {
+      const count = special?.effect === 'double' ? 2 : 1;
+      c.act({ type: 'answer', cardIds: view(c).hand.slice(0, count).map((x) => x.id) });
+    }
+    judge.act({ type: 'choose', entryId: view(judge).table[0].id });
+    if (view(judge).phase === 'result') judge.act({ type: 'next' });
+  }
+  assert.ok(seen.size > 0);
 });
 
 test('reparto de preguntas: equilibrado y sin autopreguntas', () => {

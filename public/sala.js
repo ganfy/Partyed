@@ -1,53 +1,46 @@
-import { randomUUID, randomInt } from 'node:crypto';
-import { games, gameList } from './games/index.js';
-import { cleanText, fail } from './util.js';
+import { games, gameList } from './logica/index.js';
+import { cleanText, fail, randomId } from './logica/util.js';
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const MAX_ROOMS = 500;
 const MAX_PLAYERS = 30;
 
-export class RoomManager {
+// La sala vive en el dispositivo de quien la crea. No depende del navegador ni de la red.
+export class Room {
   // graceMs: cuánto se espera a un desconectado (pantalla bloqueada) antes de seguir sin esa persona.
-  constructor({ send, graceMs = 20_000, emptyRoomMs = 30 * 60_000 }) {
+  constructor({ code, send, graceMs = 20_000, onChange = () => {} }) {
+    this.code = code;
     this.send = send;
     this.graceMs = graceMs;
-    this.emptyRoomMs = emptyRoomMs;
-    this.rooms = new Map();
-  }
-
-  create(token, name, socketId) {
-    if (this.rooms.size >= MAX_ROOMS) fail('Hay demasiadas salas abiertas, intenta más tarde.');
-    let code;
-    do {
-      code = Array.from({ length: 4 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
-    } while (this.rooms.has(code));
-    const room = new Room(code, this);
-    this.rooms.set(code, room);
-    room.join(token, name, socketId);
-    return room;
-  }
-
-  get(code) {
-    const room = this.rooms.get(cleanText(code, 8).toUpperCase());
-    if (!room) fail('No existe una sala con ese código.');
-    return room;
-  }
-
-  delete(room) {
-    room.dispose();
-    this.rooms.delete(room.code);
-  }
-}
-
-class Room {
-  constructor(code, manager) {
-    this.code = code;
-    this.manager = manager;
+    this.onChange = onChange;
     this.players = new Map(); // token -> player
     this.hostId = null;
     this.game = null; // { module, state }
     this.gameTimer = null;
-    this.emptyTimer = null;
+  }
+
+  // Recupera la sala guardada si el anfitrión recarga la página.
+  static restore(saved, options) {
+    const room = new Room({ ...options, code: saved.code });
+    room.hostId = saved.hostId;
+    for (const p of saved.players) {
+      room.players.set(p.token, { ...p, connection: null, active: true });
+    }
+    const module = games.get(saved.gameId);
+    if (module) {
+      room.game = { module, state: saved.state };
+      module.resume?.(room.context(), saved.state);
+    }
+    for (const p of room.players.values()) room.expire(p);
+    return room;
+  }
+
+  snapshot() {
+    return {
+      code: this.code,
+      hostId: this.hostId,
+      players: this.list().map(({ id, name, token }) => ({ id, name, token })),
+      gameId: this.game?.module.id ?? null,
+      state: this.game?.state ?? null,
+    };
   }
 
   list() {
@@ -58,7 +51,10 @@ class Room {
     return this.list().find((p) => p.id === id);
   }
 
-  join(token, rawName, socketId) {
+  join(token, rawName, connection) {
+    if (typeof token !== 'string' || token.length < 16 || token.length > 64) {
+      fail('Sesión inválida, recarga la página.');
+    }
     let player = this.players.get(token);
     const name = cleanText(rawName, 20);
     if (!player) {
@@ -67,13 +63,12 @@ class Room {
       if (this.list().some((p) => p.name.toLowerCase() === name.toLowerCase())) {
         fail('Ya hay alguien con ese nombre en la sala.');
       }
-      player = { id: randomUUID().slice(0, 8), name, token, socketId: null, active: true };
+      player = { id: randomId(), name, token, connection: null, active: true };
       this.players.set(token, player);
       this.hostId ??= player.id;
     }
     clearTimeout(player.dropTimer);
-    clearTimeout(this.emptyTimer);
-    player.socketId = socketId;
+    player.connection = connection;
     player.active = true;
     this.playersChanged();
     return player;
@@ -84,33 +79,23 @@ class Room {
     if (!player) return;
     clearTimeout(player.dropTimer);
     this.players.delete(token);
-    if (!this.players.size) return this.manager.delete(this);
-    this.fixHost();
     this.playersChanged();
   }
 
-  disconnect(token, socketId) {
+  disconnect(token, connection) {
     const player = this.players.get(token);
-    // Si ya se reconectó con otro socket, ignoramos el cierre del viejo.
-    if (!player || player.socketId !== socketId) return;
-    player.socketId = null;
-    player.dropTimer = setTimeout(() => {
-      player.active = false;
-      this.fixHost();
-      this.playersChanged();
-    }, this.manager.graceMs);
-    if (this.list().every((p) => !p.socketId)) {
-      this.emptyTimer = setTimeout(() => this.manager.delete(this), this.manager.emptyRoomMs);
-    }
+    // Si ya se reconectó por otra conexión, ignoramos el cierre de la vieja.
+    if (!player || player.connection !== connection) return;
+    player.connection = null;
+    this.expire(player);
     this.broadcast();
   }
 
-  fixHost() {
-    const host = this.byId(this.hostId);
-    if (host?.active) return;
-    const next = this.list().find((p) => p.active);
-    if (next) this.hostId = next.id;
-    else if (!host) this.hostId = this.list()[0]?.id ?? null;
+  expire(player) {
+    player.dropTimer = setTimeout(() => {
+      player.active = false;
+      this.playersChanged();
+    }, this.graceMs);
   }
 
   startGame(token, gameId, options) {
@@ -174,11 +159,11 @@ class Room {
   }
 
   broadcast() {
-    const players = this.list().map((p) => ({ id: p.id, name: p.name, online: !!p.socketId }));
+    const players = this.list().map((p) => ({ id: p.id, name: p.name, online: !!p.connection }));
     const ctx = this.context();
     for (const player of this.list()) {
-      if (!player.socketId) continue;
-      this.manager.send(player.socketId, {
+      if (!player.connection) continue;
+      this.send(player.connection, {
         code: this.code,
         you: player.id,
         hostId: this.hostId,
@@ -191,11 +176,26 @@ class Room {
         },
       });
     }
+    this.onChange(this);
+  }
+
+  // Para atender pedidos que llegan de otros dispositivos.
+  handle(connection, token, event, payload = {}) {
+    if (event === 'join') {
+      this.join(payload.token, payload.name, connection);
+      return { token: payload.token };
+    }
+    if (!this.players.has(token)) fail('No estás en la sala.');
+    if (event === 'leave') this.leave(token);
+    else if (event === 'startGame') this.startGame(token, payload.gameId, payload.options);
+    else if (event === 'endGame') this.endGame(token);
+    else if (event === 'action') this.action(token, payload);
+    else fail('Acción desconocida.');
+    return {};
   }
 
   dispose() {
     this.clearTimer();
-    clearTimeout(this.emptyTimer);
     for (const p of this.players.values()) clearTimeout(p.dropTimer);
   }
 }

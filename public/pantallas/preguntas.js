@@ -1,5 +1,5 @@
-import { html, useState } from '/vendor/preact.js';
-import { Countdown, Force, Waiting } from '/lib.js';
+import { html, useState } from '../vendor/preact.js';
+import { Countdown, Force, Waiting } from '../lib.js';
 
 export const options = [
   { key: 'perPlayer', label: 'Preguntas por persona', value: '1', choices: [['1', '1'], ['2', '2'], ['3', '3']] },

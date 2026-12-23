@@ -10,7 +10,15 @@ Juegos de fiesta multijugador. Alguien crea una sala, comparte el código (o el 
 | Preguntas anónimas | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo. |
 | ¿Quién es más probable? | 3+ | Votación secreta. |
 
-## Correrlo
+## Cómo se conectan
+
+No hay servidor de juego. El celular de quien crea la sala es el anfitrión y los demás se conectan directo a él (WebRTC). El servicio público de PeerJS solo los presenta entre sí.
+
+- El anfitrión debe dejar la página abierta y en primer plano. Si la recarga, la partida se recupera.
+- En algunas redes (datos móviles o wifi institucional restrictivas) la conexión directa puede fallar; usar todos la misma wifi suele ayudar.
+- El dispositivo anfitrión guarda toda la partida, incluidas las manos y los autores de las preguntas: alguien con conocimientos técnicos podría verlos ahí.
+
+## Correrlo en tu computadora
 
 ```bash
 npm install
@@ -18,25 +26,23 @@ npm start      # http://localhost:3000
 npm test
 ```
 
-En la misma red wifi, los demás entran a `http://IP-DE-TU-COMPU:3000`.
-Cada navegador es una sola persona: para probar a solas usa ventanas de incógnito de navegadores distintos o varios dispositivos.
+## Publicación (GitHub Pages)
 
-## Publicarlo
-
-Necesita un servidor Node que se quede encendido (Render, Railway, Fly.io…); no sirve un hosting solo estático ni serverless.
-Comando de instalación: `npm install`. Comando de arranque: `npm start`. El puerto se toma de `PORT`.
-
-Las salas viven en memoria: se pierden si el servidor se reinicia, y funciona con una sola instancia.
+1. Una sola vez: en el repo, **Settings → Pages → Source: GitHub Actions**.
+2. Cada push ejecuta las pruebas y publica la carpeta `public/`.
 
 ## Personalizar
 
-- Cartas: `server/data/cartas.js`
-- Castigos: `server/data/castigos.js` (o escríbelos al iniciar la partida)
-- Preguntas de "¿Quién es más probable?": `server/data/probable.js`
+- Cartas: edita `docs/barajas.md` y corre `npm run cartas`
+- Cartas especiales: `public/data/especiales.js`
+- Castigos: `public/data/castigos.js` (o escríbelos al iniciar la partida)
+- Preguntas de "¿Quién es más probable?": `public/data/probable.js`
 
 ## Agregar un juego
 
-1. Crea `server/games/mijuego.js` con `id`, `name`, `description`, `minPlayers`, `create`, `action`, `view` y, si espera a todos, `playersChanged`. Regístralo en `server/games/index.js`.
-2. Crea `public/games/mijuego.js` que exporte `options` y `View`, y agrégalo a `screens` en `public/app.js`.
+1. Crea `public/logica/mijuego.js` con `id`, `name`, `description`, `minPlayers`, `create`, `action`, `view` y, si espera a todos, `playersChanged`. Regístralo en `public/logica/index.js`.
+2. Crea `public/pantallas/mijuego.js` que exporte `options` y `View`, y agrégalo a `screens` en `public/app.js`.
 
-`view` recibe quién mira: no envíes ahí nada que esa persona no deba saber.
+El estado debe ser JSON puro para que la partida se pueda recuperar. `view` recibe quién mira: no envíes ahí nada que esa persona no deba saber.
+
+El contenido de las cartas es para mayores de 18 años.

@@ -1,5 +1,5 @@
-import { html } from '/vendor/preact.js';
-import { Force, Waiting } from '/lib.js';
+import { html } from '../vendor/preact.js';
+import { Force, Waiting } from '../lib.js';
 
 export const options = [];
 

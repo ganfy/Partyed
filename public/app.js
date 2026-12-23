@@ -1,7 +1,8 @@
-import { html, render, useEffect, useState } from '/vendor/preact.js';
-import * as cartas from '/games/cartas.js';
-import * as preguntas from '/games/preguntas.js';
-import * as probable from '/games/probable.js';
+import { html, render, useEffect, useRef, useState } from './vendor/preact.js';
+import * as cartas from './pantallas/cartas.js';
+import * as preguntas from './pantallas/preguntas.js';
+import * as probable from './pantallas/probable.js';
+import { guest, host, savedRoom } from './red.js';
 
 const screens = { cartas, preguntas, probable };
 
@@ -19,38 +20,31 @@ const store = {
   set name(value) { localStorage.setItem('partyed:name', value); },
 };
 
-const socket = window.io();
-const request = (event, payload) =>
-  new Promise((resolve) => {
-    socket.timeout(5000).emit(event, payload, (error, reply) => {
-      resolve(error ? { ok: false, error: 'Sin conexión con el servidor.' } : reply);
-    });
-  });
+const params = () => new URLSearchParams(location.search);
+const codeFromUrl = () => params().get('sala')?.toUpperCase() ?? '';
+const setUrl = (code) => {
+  const next = params();
+  if (code) next.set('sala', code);
+  else next.delete('sala');
+  history.replaceState(null, '', next.size ? `?${next}` : location.pathname);
+};
 
-const codeFromUrl = () => new URLSearchParams(location.search).get('sala')?.toUpperCase() ?? '';
-const setUrl = (code) => history.replaceState(null, '', code ? `?sala=${code}` : location.pathname);
-
-function Home({ run }) {
+function Home({ enter, busy }) {
   const [name, setName] = useState(store.name);
   const [code, setCode] = useState(codeFromUrl());
-
-  const enter = async (event, payload) => {
-    store.name = name.trim();
-    const reply = await run(event, { token: store.token, name, ...payload });
-    if (reply.ok) setUrl(reply.code);
-  };
 
   return html`
     <h1>Partyed</h1>
     <p class="muted">Juegos de fiesta, cada quien desde su celular.</p>
     <div class="panel stack">
       <input placeholder="Tu nombre" maxlength="20" value=${name} onInput=${(e) => setName(e.target.value)} />
-      <form class="stack" onSubmit=${(e) => { e.preventDefault(); enter('join', { code }); }}>
+      <form class="stack" onSubmit=${(e) => { e.preventDefault(); enter(name.trim(), code); }}>
         <input placeholder="Código de sala" maxlength="4" autocapitalize="characters" value=${code}
           onInput=${(e) => setCode(e.target.value.toUpperCase())} />
-        <button disabled=${!name.trim() || code.length !== 4}>Entrar</button>
+        <button disabled=${busy || !name.trim() || code.length !== 4}>${busy ? 'Conectando…' : 'Entrar'}</button>
       </form>
-      <button class="secondary" disabled=${!name.trim()} onClick=${(e) => enter('create', {})}>Crear una sala nueva</button>
+      <button class="secondary" disabled=${busy || !name.trim()} onClick=${() => enter(name.trim(), null)}>Crear una sala nueva</button>
+      <p class="muted">Quien crea la sala debe dejar la página abierta: su celular mueve la partida.</p>
     </div>`;
 }
 
@@ -77,7 +71,7 @@ function GameCard({ game, count, run }) {
     </div>`;
 }
 
-function Room({ room, run }) {
+function Room({ room, run, leave }) {
   const isHost = room.you === room.hostId;
   const [copied, setCopied] = useState(false);
   const hostName = room.players.find((p) => p.id === room.hostId)?.name;
@@ -89,12 +83,6 @@ function Room({ room, run }) {
     setCopied(true);
   };
 
-  const leave = async () => {
-    await run('leave', {});
-    setUrl('');
-    location.reload();
-  };
-
   const send = async (message) => (await run('action', message)).ok;
   const screen = room.game && screens[room.game.id];
 
@@ -103,7 +91,7 @@ function Room({ room, run }) {
       <div><div class="muted">Sala</div><div class="code">${room.code}</div></div>
       <div class="row">
         <button class="secondary small" onClick=${share}>${copied ? 'Copiado ✔' : 'Invitar'}</button>
-        <button class="secondary small" onClick=${leave}>Salir</button>
+        <button class="secondary small" onClick=${leave}>${isHost ? 'Cerrar sala' : 'Salir'}</button>
       </div>
     </div>
     <div class="chips">
@@ -127,38 +115,80 @@ function Room({ room, run }) {
 function App() {
   const [room, setRoom] = useState(null);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  const session = useRef(null);
 
   const run = async (event, payload) => {
-    const reply = await request(event, payload);
+    const reply = await session.current.request(event, payload);
     setError(reply.ok ? '' : reply.error);
     return reply;
   };
 
+  // code null = crear sala nueva.
+  const enter = async (name, code) => {
+    setBusy(true);
+    setError('');
+    store.name = name;
+    const common = { token: store.token, name, onState: setRoom };
+    const saved = code && savedRoom(code);
+    try {
+      session.current = !code || saved
+        ? await host({ ...common, saved })
+        : await guest({
+            ...common,
+            code,
+            onStatus: setStatus,
+            onClosed: () => {
+              setRoom(null);
+              setStatus('');
+              setUrl('');
+              setError('La sala se cerró.');
+            },
+          });
+      setUrl(session.current.code);
+    } catch (e) {
+      setError(e.type ? 'No pude conectar. Revisa tu internet e intenta de nuevo.' : e.message);
+    }
+    setBusy(false);
+  };
+
+  const leave = async () => {
+    if (session.current.isHost && !confirm('Se cerrará la sala para todo el grupo. ¿Seguro?')) return;
+    await session.current.close();
+    setUrl('');
+    location.reload();
+  };
+
+  // Al recargar con ?sala= en la dirección se vuelve a la misma sala.
   useEffect(() => {
-    socket.on('state', setRoom);
-    // Al reconectar (pantalla bloqueada, recarga) se vuelve a la misma sala.
-    const rejoin = async () => {
-      const code = codeFromUrl();
-      if (!code || !store.name) return;
-      const reply = await request('join', { token: store.token, name: store.name, code });
-      if (!reply.ok) {
-        setRoom(null);
-        setError(reply.error);
-      }
-    };
-    socket.on('connect', rejoin);
-    if (socket.connected) rejoin();
-    return () => socket.off();
+    if (codeFromUrl() && store.name) enter(store.name, codeFromUrl());
   }, []);
+
+  // El anfitrión no debe apagar la pantalla: la partida corre en su celular.
+  useEffect(() => {
+    if (!room || !session.current?.isHost) return;
+    let lock;
+    const keepAwake = async () => {
+      if (document.visibilityState === 'visible') lock = await navigator.wakeLock?.request('screen').catch(() => null);
+    };
+    keepAwake();
+    document.addEventListener('visibilitychange', keepAwake);
+    return () => {
+      document.removeEventListener('visibilitychange', keepAwake);
+      lock?.release();
+    };
+  }, [!!room]);
 
   useEffect(() => {
     if (!error) return;
-    const timer = setTimeout(() => setError(''), 4000);
+    const timer = setTimeout(() => setError(''), 5000);
     return () => clearTimeout(timer);
   }, [error]);
 
   return html`
-    ${room ? html`<${Room} room=${room} run=${run} />` : html`<${Home} run=${run} />`}
+    ${status && html`<p class="muted" role="status">${status}</p>`}
+    ${room ? html`<${Room} room=${room} run=${run} leave=${leave} />` : html`<${Home} enter=${enter} busy=${busy} />`}
     ${error && html`<div class="error" role="alert">${error}</div>`}`;
 }
 

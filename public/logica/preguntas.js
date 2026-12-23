@@ -1,5 +1,5 @@
 import { defaultPunishments } from '../data/castigos.js';
-import { clampInt, cleanText, fail, pick, shuffle } from '../util.js';
+import { clampInt, cleanText, fail, pick, shuffle } from './util.js';
 
 function startCollect(ctx, state) {
   ctx.clearTimer();
@@ -140,6 +140,13 @@ export default {
       }
     } else {
       fail('Acción desconocida.');
+    }
+  },
+
+  // Tras recargar la página del anfitrión hay que volver a armar el reloj.
+  resume(ctx, state) {
+    if (state.phase === 'turn' && state.deadline) {
+      ctx.setTimer(Math.max(0, state.deadline - Date.now()), () => punish(ctx, state));
     }
   },
 
