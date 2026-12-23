@@ -10,6 +10,7 @@ export const options = [
 export function View({ view, me, isHost, send }) {
   const [drafts, setDrafts] = useState([]);
   const [answer, setAnswer] = useState('');
+  const [punishment, setPunishment] = useState('');
   const current = view.current;
   const mine = current?.target === me;
   const slots = Array.from({ length: view.perPlayer }, (_, i) => i);
@@ -22,6 +23,11 @@ export function View({ view, me, isHost, send }) {
   const submitAnswer = async (event) => {
     event.preventDefault();
     if (await send({ type: 'answer', text: answer })) setAnswer('');
+  };
+
+  const submitPunishment = async (event) => {
+    event.preventDefault();
+    if (await send({ type: 'punishment', text: punishment })) setPunishment('');
   };
 
   if (view.phase === 'collect') {
@@ -72,8 +78,14 @@ export function View({ view, me, isHost, send }) {
     ${view.phase === 'reveal' && html`
       <div class="stack">
         ${current.punishment
-          ? html`<div class="panel punish"><strong>Castigo para ${current.targetName}</strong><p>${current.punishment}</p></div>`
+          ? html`<div class="panel punish"><strong>Castigo para ${current.targetName}${current.custom ? ' (puesto por el grupo)' : ''}</strong><p>${current.punishment}</p></div>`
           : html`<div class="white">${current.spoken ? `${current.targetName} respondió en voz alta.` : current.answer}</div>`}
-        ${(isHost || mine) && html`<button onClick=${() => send({ type: 'next' })}>Siguiente</button>`}
+        ${current.punishment && !mine && html`
+          <form class="stack" onSubmit=${submitPunishment}>
+            <input maxlength="160" placeholder="O escriban otro castigo…" value=${punishment} onInput=${(e) => setPunishment(e.target.value)} />
+            <button class="secondary" disabled=${!punishment.trim()}>Poner este castigo</button>
+            <button type="button" class="secondary" onClick=${() => send({ type: 'reroll' })}>Otro al azar</button>
+          </form>`}
+        ${(isHost || (current.punishment ? !mine : mine)) && html`<button onClick=${() => send({ type: 'next' })}>${current.punishment ? 'Castigo cumplido' : 'Siguiente'}</button>`}
       </div>`}`;
 }

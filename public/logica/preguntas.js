@@ -61,6 +61,7 @@ function nextTurn(ctx, state) {
 function punish(ctx, state) {
   ctx.clearTimer();
   state.current.punishment = pick(state.punishments);
+  state.current.custom = false;
   state.phase = 'reveal';
 }
 
@@ -120,9 +121,24 @@ export default {
       }
       ctx.clearTimer();
       state.phase = 'reveal';
+    } else if (msg.type === 'punishment' || msg.type === 'reroll') {
+      if (state.phase !== 'reveal' || !state.current.punishment) fail('No hay un castigo que cambiar.');
+      if (isTarget) fail('Tu castigo lo pone el grupo.');
+      if (msg.type === 'reroll') {
+        const others = state.punishments.filter((x) => x !== state.current.punishment);
+        state.current.punishment = pick(others.length ? others : state.punishments);
+        state.current.custom = false;
+      } else {
+        const text = cleanText(msg.text, 160);
+        if (!text) fail('Escribe el castigo.');
+        state.current.punishment = text;
+        state.current.custom = true;
+      }
     } else if (msg.type === 'next') {
       if (state.phase === 'reveal') {
-        if (!isHost && !isTarget) fail('Espera a quien está respondiendo.');
+        // El castigo lo da por cumplido el grupo; una respuesta, quien respondió.
+        const allowed = state.current.punishment ? !isTarget : isTarget;
+        if (!isHost && !allowed) fail('Espera a que sigan los demás.');
         nextTurn(ctx, state);
       } else if (state.phase === 'done') {
         if (!isHost) fail('Solo quien creó la sala empieza otra ronda.');
@@ -172,6 +188,7 @@ export default {
         answer: current.answer,
         spoken: current.spoken,
         punishment: current.punishment,
+        custom: !!current.custom,
       },
       secondsLeft:
         state.phase === 'turn' && state.deadline

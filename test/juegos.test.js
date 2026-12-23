@@ -93,7 +93,19 @@ test('preguntas: nadie recibe la suya, hay castigo y otra ronda', async (t) => {
     await clients[index].act(turn === 0 ? { type: 'pass' } : { type: 'answer', text: 'sí' });
     await phase(clients, 'reveal');
     if (turn === 0) assert.equal(view(clients[0]).current.punishment, 'Salta');
-    await clients[index].act({ type: 'next' });
+    // Un castigo no lo puede cambiar ni dar por cumplido quien lo recibe.
+    if (turn === 0) {
+      const punished = clients[index];
+      const other = clients[(index + 1) % 3];
+      assert.ok(punished.send('action', { type: 'punishment', text: 'nada' }).error);
+      other.act({ type: 'punishment', text: 'Canta' });
+      assert.equal(view(punished).current.punishment, 'Canta');
+      assert.equal(view(punished).current.custom, true);
+      if (punished !== clients[0]) assert.ok(punished.send('action', { type: 'next' }).error);
+      other.act({ type: 'next' });
+    } else {
+      clients[index].act({ type: 'next' });
+    }
   }
   assert.equal(new Set(answered).size, 3);
   await phase(clients, 'done');
@@ -145,6 +157,25 @@ test('la sala se puede guardar y recuperar si el anfitrión recarga', (t) => {
   restored.join(clients[1].token, 'Beto', 'otra');
   assert.equal(restored.code, 'ABCD');
   assert.deepEqual(state.game.view.hand, hand);
+});
+
+test('cartas sin juez: todos responden, votan y el empate suma a ambos', (t) => {
+  const { clients } = setup(t, ['Ana', 'Beto', 'Caro', 'Dani']);
+  clients[0].send('startGame', { gameId: 'cartas', options: { decides: 'todos', mode: 'libre', especiales: 'no' } });
+  for (const c of clients) c.act({ type: 'answer', text: `de ${c.name}` });
+  assert.equal(view(clients[0]).phase, 'judge');
+  const entry = (voter, author) => view(voter).table.find((e) => e.text === `de ${author.name}`).id;
+  const [ana, beto, caro, dani] = clients;
+  assert.match(ana.send('action', { type: 'vote', entryId: entry(ana, ana) }).error, /tuya/);
+  ana.act({ type: 'vote', entryId: entry(ana, beto) });
+  beto.act({ type: 'vote', entryId: entry(beto, ana) });
+  caro.act({ type: 'vote', entryId: entry(caro, ana) });
+  dani.act({ type: 'vote', entryId: entry(dani, beto) });
+  assert.equal(view(dani).phase, 'result');
+  assert.deepEqual(Object.values(view(dani).scores), [1, 1]);
+  assert.equal(view(dani).table.filter((e) => e.winner).length, 2);
+  clients[0].act({ type: 'next' });
+  assert.equal(view(dani).phase, 'answer');
 });
 
 test('las barajas salen completas del documento', () => {

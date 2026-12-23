@@ -6,6 +6,7 @@ export const options = [
   { key: 'baraja', label: 'Baraja (contenido para adultos)', value: 'media', choices: [['media', 'Media: picante'], ['hardcore', 'Hardcore: sin censura (18+)'], ['pop', 'Cultura pop y caos'], ['mixto', 'Mixto: todas, incluye laboral (18+)'], ['escalada', 'Escalada: de media a todo (18+)']] },
   { key: 'laboral', label: 'Expansión laboral', value: 'no', choices: [['no', 'No'], ['si', 'Sí']] },
   { key: 'especiales', label: 'Cartas especiales', value: 'si', choices: [['si', 'Sí'], ['no', 'No']] },
+  { key: 'decides', label: 'Quién decide', value: 'juez', choices: [['juez', 'Un juez que rota'], ['todos', 'Sin juez: votan todos']] },
   { key: 'goal', label: 'Puntos para ganar', value: '5', choices: [['3', '3'], ['5', '5'], ['7', '7'], ['10', '10']] },
 ];
 
@@ -22,9 +23,10 @@ export function View({ view, me, isHost, players, send }) {
     if (!double) return play([id]);
     setSelected(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(-2));
   };
+  const voting = view.decides === 'todos';
   const judging = view.judge === me;
   const judgeName = players.find((p) => p.id === view.judge)?.name ?? '…';
-  const winner = view.table.find((e) => e.winner);
+  const winners = view.table.filter((e) => e.winner).map((e) => e.author).join(' y ');
   const scores = players
     .map((p) => ({ ...p, points: view.scores[p.id] ?? 0 }))
     .sort((a, b) => b.points - a.points);
@@ -35,7 +37,7 @@ export function View({ view, me, isHost, players, send }) {
   };
 
   return html`
-    <p class="muted">Ronda ${view.round} · ${judging ? 'Tú juzgas' : `Juzga ${judgeName}`} · a ${view.goal} puntos</p>
+    <p class="muted">Ronda ${view.round} · ${voting ? 'Votan todos' : judging ? 'Tú juzgas' : `Juzga ${judgeName}`} · a ${view.goal} puntos</p>
     ${view.special && html`
       <div class="panel special"><strong>★ ${view.special.name}</strong><p>${view.special.text}</p></div>`}
     <div class="black">${view.prompt}</div>
@@ -57,7 +59,17 @@ export function View({ view, me, isHost, players, send }) {
         <${Force} isHost=${isHost} send=${send} label="Seguir sin esperar" />
       </div>`}
 
-    ${view.phase === 'judge' && html`
+    ${view.phase === 'judge' && voting && html`
+      <div class="stack">
+        <p>${view.myVote ? 'Voto enviado ✔' : 'Vota por la mejor:'}</p>
+        ${view.table.map((e) => e.mine || view.myVote
+          ? html`<div key=${e.id} class=${view.myVote === e.id ? 'white winner' : 'white'}>${e.text}${e.mine && html`<div class="muted" style="color:#444">La tuya</div>`}</div>`
+          : html`<button key=${e.id} class="white" onClick=${() => send({ type: 'vote', entryId: e.id })}>${e.text}</button>`)}
+        <${Waiting} names=${view.waiting} />
+        <${Force} isHost=${isHost} send=${send} label="Cerrar votación" />
+      </div>`}
+
+    ${view.phase === 'judge' && !voting && html`
       <div class="stack">
         <p>${judging ? 'Elige la mejor:' : `${judgeName} está eligiendo…`}</p>
         ${view.table.map((e) => judging
@@ -68,9 +80,9 @@ export function View({ view, me, isHost, players, send }) {
 
     ${(view.phase === 'result' || view.phase === 'over') && html`
       <div class="stack">
-        ${winner && html`<h2>${view.phase === 'over' ? `🏆 ¡${winner.author} gana la partida!` : `Punto para ${winner.author}`}</h2>`}
+        ${winners && html`<h2>${view.phase === 'over' ? `🏆 Fin: gana ${scores.filter((p) => p.points === scores[0].points).map((p) => p.name).join(' y ')}` : `Punto para ${winners}`}</h2>`}
         ${view.table.map((e) => html`
-          <div key=${e.id} class=${e.winner ? 'white winner' : 'white'}>${e.text}<div class="muted" style="color:#444">${e.author}</div></div>`)}
+          <div key=${e.id} class=${e.winner ? 'white winner' : 'white'}>${e.text}<div class="muted" style="color:#444">${e.author}${e.votes !== null ? ` · ${e.votes} 🗳` : ''}</div></div>`)}
         ${view.phase === 'result' && (isHost || judging) && html`<button onClick=${() => send({ type: 'next' })}>Siguiente ronda</button>`}
       </div>`}
 

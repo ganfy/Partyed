@@ -61,15 +61,18 @@ function nextRound(ctx, state) {
   const active = ctx.active();
   // El juez rota según el orden de llegada a la sala.
   const order = ctx.players();
-  const from = order.indexOf(state.judge);
-  state.judge =
-    [...order.slice(from + 1), ...order.slice(0, from + 1)].find((id) => active.includes(id)) ?? order[0];
+  if (state.decides === 'juez') {
+    const from = order.indexOf(state.judge);
+    state.judge =
+      [...order.slice(from + 1), ...order.slice(0, from + 1)].find((id) => active.includes(id)) ?? order[0];
+  }
   state.round += 1;
   addDecks(state);
   state.prompt = draw(state, 'black', cardsOf(state.decks, 'black'));
   state.answers = {};
   state.table = [];
-  state.winner = null;
+  state.votes = {};
+  state.winners = [];
   state.phase = 'answer';
   if (state.mode === 'opciones') active.forEach((id) => dealHand(state, id));
   playSpecial(ctx, state);
@@ -86,21 +89,48 @@ function reveal(state) {
   state.phase = 'judge';
 }
 
+// Sin juez: votan quienes tengan al menos una respuesta ajena que elegir.
+const pendingVotes = (ctx, state) =>
+  ctx.active().filter((id) => !state.votes[id] && state.table.some((e) => e.player !== id));
+
+function award(state, entries) {
+  state.winners = entries.map((e) => e.id);
+  for (const { player } of entries) state.scores[player] = (state.scores[player] ?? 0) + 1;
+  state.phase = entries.some((e) => state.scores[e.player] >= state.goal) ? 'over' : 'result';
+}
+
+const votesFor = (state, entry) => Object.values(state.votes).filter((id) => id === entry.id).length;
+
+// En empate, cada respuesta más votada suma un punto.
+function countVotes(state) {
+  const max = Math.max(...state.table.map((e) => votesFor(state, e)));
+  award(state, state.table.filter((e) => votesFor(state, e) === max));
+}
+
 function advanceIfReady(ctx, state) {
   if (state.phase === 'answer' && !pending(ctx, state).length && Object.keys(state.answers).length) {
     reveal(state);
+  }
+  if (
+    state.decides === 'todos' &&
+    state.phase === 'judge' &&
+    !pendingVotes(ctx, state).length &&
+    Object.keys(state.votes).length
+  ) {
+    countVotes(state);
   }
 }
 
 export default {
   id: 'cartas',
   name: 'Cartas incómodas',
-  description: 'Completa la frase. Quien juzga elige la mejor respuesta anónima.',
+  description: 'Completa la frase. Gana la mejor respuesta anónima, con juez o por votación.',
   minPlayers: 3,
 
   create(ctx, options) {
     const state = {
       mode: options.mode === 'libre' ? 'libre' : 'opciones',
+      decides: options.decides === 'todos' ? 'todos' : 'juez',
       goal: clampInt(options.goal, 1, 20, 5),
       baraja: BARAJAS.includes(options.baraja) ? options.baraja : 'media',
       laboral: options.laboral === 'si',
@@ -137,21 +167,28 @@ export default {
         state.answers[playerId] = chosen.map((c) => c.text).join(' + ');
       }
       advanceIfReady(ctx, state);
+    } else if (msg.type === 'vote') {
+      if (state.decides !== 'todos' || state.phase !== 'judge') fail('No es momento de votar.');
+      if (state.votes[playerId]) fail('Ya votaste.');
+      const entry = state.table.find((e) => e.id === msg.entryId);
+      if (!entry) fail('Esa respuesta no existe.');
+      if (entry.player === playerId) fail('No puedes votar por la tuya.');
+      state.votes[playerId] = entry.id;
+      advanceIfReady(ctx, state);
     } else if (msg.type === 'choose') {
       if (state.phase !== 'judge') fail('Todavía no toca elegir.');
       if (!isJudge) fail('Solo elige quien juzga.');
       const entry = state.table.find((e) => e.id === msg.entryId);
       if (!entry) fail('Esa respuesta no existe.');
-      state.winner = entry.id;
-      state.scores[entry.player] = (state.scores[entry.player] ?? 0) + 1;
-      state.phase = state.scores[entry.player] >= state.goal ? 'over' : 'result';
+      award(state, [entry]);
     } else if (msg.type === 'next') {
       if (state.phase !== 'result') fail('La ronda no ha terminado.');
-      if (!isHost && !isJudge) fail('Espera a quien juzga.');
+      if (!isHost && !isJudge) fail(state.judge ? 'Espera a quien juzga.' : 'Solo quien creó la sala pasa de ronda.');
       nextRound(ctx, state);
     } else if (msg.type === 'skip') {
       if (!isHost) fail('Solo quien creó la sala puede forzar.');
       if (state.phase === 'answer' && Object.keys(state.answers).length) reveal(state);
+      else if (state.phase === 'judge' && Object.keys(state.votes).length) countVotes(state);
       else if (state.phase === 'answer' || state.phase === 'judge') nextRound(ctx, state);
     } else {
       fail('Acción desconocida.');
@@ -161,7 +198,8 @@ export default {
   playersChanged(ctx, state) {
     const active = ctx.active();
     if (state.mode === 'opciones') active.forEach((id) => dealHand(state, id));
-    if ((state.phase === 'answer' || state.phase === 'judge') && !active.includes(state.judge)) {
+    const playing = state.phase === 'answer' || state.phase === 'judge';
+    if (state.decides === 'juez' && playing && !active.includes(state.judge)) {
       // Sin juez no hay ronda: pasa a la siguiente persona.
       if (active.length) nextRound(ctx, state);
       return;
@@ -179,11 +217,18 @@ export default {
       prompt: state.prompt,
       special: state.special,
       decks: state.decks,
+      decides: state.decides,
       judge: state.judge,
+      myVote: state.votes[me] ?? null,
       scores: state.scores,
       hand: state.mode === 'opciones' ? (state.hands[me] ?? []) : [],
       myAnswer: state.answers[me] ?? null,
-      waiting: state.phase === 'answer' ? pending(ctx, state).map(ctx.name) : [],
+      waiting:
+        state.phase === 'answer'
+          ? pending(ctx, state).map(ctx.name)
+          : state.phase === 'judge' && state.decides === 'todos'
+            ? pendingVotes(ctx, state).map(ctx.name)
+            : [],
       table:
         state.phase === 'answer'
           ? []
@@ -191,7 +236,9 @@ export default {
               id: e.id,
               text: e.text,
               author: done ? ctx.name(e.player) : null,
-              winner: e.id === state.winner,
+              winner: state.winners.includes(e.id),
+              mine: e.player === me,
+              votes: done && state.decides === 'todos' ? votesFor(state, e) : null,
             })),
     };
   },

@@ -6,8 +6,8 @@ Juegos de fiesta multijugador. Alguien crea una sala, comparte el código (o el 
 
 | Juego | Personas | Cómo va |
 | --- | --- | --- |
-| Cartas incómodas | 3+ | Completar la frase con cartas o en modo libre; quien juzga elige. |
-| Preguntas anónimas | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo. |
+| Cartas incómodas | 3+ | Completar la frase con cartas o en modo libre. Decide un juez que rota o votan todos. |
+| Preguntas anónimas | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo: al azar o escrito por el grupo. |
 | ¿Quién es más probable? | 3+ | Votación secreta. |
 
 ## Cómo se conectan
