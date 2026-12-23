@@ -36,6 +36,7 @@ function Home({ enter, busy }) {
   const [code, setCode] = useState(codeFromUrl());
 
   return html`
+    <div class="home">
     <h1>Partyed</h1>
     <p class="muted">Juegos de fiesta, cada quien desde su celular.</p>
     <div class="panel stack">
@@ -47,33 +48,64 @@ function Home({ enter, busy }) {
       </form>
       <button class="secondary" disabled=${busy || !name.trim()} onClick=${() => enter(name.trim(), null)}>Crear una sala nueva</button>
       <p class="muted">Quien crea la sala debe dejar la página abierta: su celular mueve la partida.</p>
+    </div>
     </div>`;
 }
 
-function GameCard({ game, count, run }) {
-  const fields = screens[game.id].options;
+const tiles = {
+  cartas: { color: '#ffcc3d', tagline: 'Completa la frase' },
+  probable: { color: '#ff7aa8', tagline: '¿Quién es más probable?' },
+  preguntas: { color: '#4ddcc4', tagline: 'Preguntas anónimas' },
+  sinsalida: { color: '#a995ff', tagline: 'Tu problema, tu solución' },
+};
+// Posición en la cuadrícula.
+const ORDER = ['cartas', 'probable', 'preguntas', 'sinsalida'];
+
+function Settings({ game, count, run, close }) {
+  const { options: fields } = screens[game.id];
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.key, f.value])));
   const set = (key) => (e) => setValues({ ...values, [key]: e.target.value });
 
   return html`
-    <div class="panel stack">
-      <div class="row top">
+    <div class="overlay" style=${{ '--accent': tiles[game.id].color }} onClick=${close}>
+      <div class="panel stack" role="dialog" aria-label=${game.name} onClick=${(e) => e.stopPropagation()}>
         <div><h2>${game.name}</h2><p class="muted">${game.description}</p></div>
-        <${Help} name=${game.name} steps=${screens[game.id].help} />
+        ${fields.map((f) => html`
+          <label key=${f.key}>
+            <span class="muted">${f.label}</span>
+            ${f.type === 'text'
+              ? html`<textarea value=${values[f.key]} onInput=${set(f.key)} />`
+              : html`<select value=${values[f.key]} onChange=${set(f.key)}>
+                  ${f.choices.map(([value, label]) => html`<option value=${value}>${label}</option>`)}
+                </select>`}
+          </label>`)}
+        <button disabled=${count < game.minPlayers} onClick=${() => run('startGame', { gameId: game.id, options: values })}>
+          ${count < game.minPlayers ? `Faltan jugadores (mínimo ${game.minPlayers})` : 'Jugar'}
+        </button>
+        <button class="secondary" onClick=${close}>Volver</button>
       </div>
-      ${fields.map((f) => html`
-        <label key=${f.key}>
-          <span class="muted">${f.label}</span>
-          ${f.type === 'text'
-            ? html`<textarea value=${values[f.key]} onInput=${set(f.key)} />`
-            : html`<select value=${values[f.key]} onChange=${set(f.key)}>
-                ${f.choices.map(([value, label]) => html`<option value=${value}>${label}</option>`)}
-              </select>`}
-        </label>`)}
-      <button disabled=${count < game.minPlayers} onClick=${() => run('startGame', { gameId: game.id, options: values })}>
-        ${count < game.minPlayers ? `Faltan jugadores (mínimo ${game.minPlayers})` : 'Jugar'}
-      </button>
     </div>`;
+}
+
+function Lobby({ games, count, isHost, hostName, run }) {
+  const [chosen, setChosen] = useState(null);
+  const sorted = [...games].sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  const game = games.find((g) => g.id === chosen);
+
+  return html`
+    <p class="muted center">${isHost ? 'Elige un juego' : `Esperando a que ${hostName} elija un juego…`}</p>
+    <div class="grid">
+      ${sorted.map((g) => html`
+        <div key=${g.id} class="tile" style=${{ '--accent': tiles[g.id].color }}>
+          <button class="pick" disabled=${!isHost} onClick=${() => setChosen(g.id)}>
+            <span class="name">${g.name}</span>
+            <span class="tagline">${tiles[g.id].tagline}</span>
+            <span class="people">${g.minPlayers}+ personas</span>
+          </button>
+          <${Help} name=${g.name} steps=${screens[g.id].help} />
+        </div>`)}
+    </div>
+    ${isHost && game && html`<${Settings} key=${game.id} game=${game} count=${count} run=${run} close=${() => setChosen(null)} />`}`;
 }
 
 function Room({ room, run, leave }) {
@@ -106,18 +138,20 @@ function Room({ room, run, leave }) {
 
     ${screen
       ? html`
-          <div class="row" style="margin-top:16px">
-            <h2>${room.game.name}</h2>
-            <div class="row">
-              ${isHost && html`<button class="secondary small" onClick=${() => run('endGame', {})}>Cambiar juego</button>`}
-              <${Help} key=${room.game.id} name=${room.game.name} steps=${screen.help} />
+          <section style=${{ '--accent': tiles[room.game.id].color }}>
+            <div class="row game-title">
+              <h2>${room.game.name}</h2>
+              <div class="row">
+                ${isHost && html`<button class="secondary small" onClick=${() => run('endGame', {})}>Cambiar juego</button>`}
+                <${Help} key=${room.game.id} name=${room.game.name} steps=${screen.help} />
+              </div>
             </div>
-          </div>
-          <${screen.View} key=${room.game.id} view=${room.game.view} me=${room.you} isHost=${isHost} players=${room.players} send=${send} />`
-      : isHost
-        ? room.games.map((game) => html`
-            <${GameCard} key=${game.id} game=${game} count=${room.players.filter((p) => p.online).length} run=${run} />`)
-        : html`<div class="panel"><p>Esperando a que ${hostName} elija un juego…</p></div>`}`;
+            <div class="stage">
+              <${screen.View} key=${room.game.id} view=${room.game.view} me=${room.you} isHost=${isHost} players=${room.players} send=${send} />
+            </div>
+          </section>`
+      : html`<${Lobby} games=${room.games} count=${room.players.filter((p) => p.online).length}
+          isHost=${isHost} hostName=${hostName} run=${run} />`}`;
 }
 
 function App() {

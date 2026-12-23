@@ -95,7 +95,7 @@ export function View({ view, me, isHost, players, send }) {
         ${view.phase === 'result' && (isHost || judging) && html`<button onClick=${() => send({ type: 'next' })}>Siguiente ronda</button>`}
       </div>`}
 
-    <div class="panel">
+    <div class="panel scores">
       <h2>Puntos</h2>
       ${scores.map((p) => html`<div class="row" key=${p.id}><span>${p.name}</span><strong>${p.points}</strong></div>`)}
     </div>`;
