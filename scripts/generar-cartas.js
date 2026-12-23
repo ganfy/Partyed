@@ -61,3 +61,25 @@ writeFileSync(
   `// Generado desde docs/probable.md con "npm run cartas". No editar a mano.\nexport const levels = ${JSON.stringify(levels, null, 2)};\n`,
 );
 console.log(levels.map((l) => `nivel ${l.id} ${l.name}: ${l.prompts.length}`).join('\n'));
+
+export function parseProblems(markdown) {
+  const levels = [];
+  let level = null;
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('## ')) {
+      const title = line.match(/Nivel (\d+) — (.+?)\s*$/);
+      level = title ? { id: Number(title[1]), name: title[2], problems: [] } : null;
+      if (level) levels.push(level);
+    } else if (level) {
+      const card = line.match(/^\d+\.\s+(.+?)\s*$/);
+      if (card) level.problems.push(card[1]);
+    }
+  }
+  return levels;
+}
+
+const problems = parseProblems(readFileSync(new URL('docs/sin-salida.md', root), 'utf8'));
+writeFileSync(
+  new URL('public/data/sinsalida.js', root),
+  `// Generado desde docs/sin-salida.md con "npm run cartas". No editar a mano.\nexport const levels = ${JSON.stringify(problems, null, 2)};\n`,
+);

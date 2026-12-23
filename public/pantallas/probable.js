@@ -1,6 +1,14 @@
 import { html, useState } from '../vendor/preact.js';
 import { Countdown, Force, Waiting } from '../lib.js';
 
+export const help = [
+  "Sale una pregunta y todos señalan a la vez a quien mejor encaje.",
+  "No puedes señalarte, salvo que una carta lo permita.",
+  "No hay respuestas correctas ni puntos: se ve quién recibió más votos.",
+  "Las cartas especiales (★) cambian la ronda.",
+  "En modo desbloqueo, el grupo vota si sube de nivel.",
+];
+
 export const options = [
   { key: 'nivel', label: 'Nivel', value: 'suave', choices: [
     ['suave', 'Suave + Picante'],

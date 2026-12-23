@@ -1,6 +1,15 @@
 import { html, useState } from '../vendor/preact.js';
 import { Force, Waiting } from '../lib.js';
 
+export const help = [
+  "Sale una carta negra con una situación o una frase incompleta.",
+  "Cada quien responde con una de sus 7 cartas blancas, o escribiendo en modo libre.",
+  "Con juez: una persona elige la mejor sin saber de quién es. El turno de juez rota.",
+  "Sin juez: todos votan, menos por la propia. Si hay empate, suman todas.",
+  "Gana quien llegue primero a los puntos elegidos.",
+  "A veces sale una carta especial (★) que cambia la ronda.",
+];
+
 export const options = [
   { key: 'mode', label: 'Modo', value: 'opciones', choices: [['opciones', 'Con opciones (cartas)'], ['libre', 'Completar libre']] },
   { key: 'baraja', label: 'Baraja (contenido para adultos)', value: 'media', choices: [['media', 'Media: picante'], ['hardcore', 'Hardcore: sin censura (18+)'], ['pop', 'Cultura pop y caos'], ['mixto', 'Mixto: todas, incluye laboral (18+)'], ['escalada', 'Escalada: de media a todo (18+)']] },

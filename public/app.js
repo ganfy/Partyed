@@ -2,9 +2,11 @@ import { html, render, useEffect, useRef, useState } from './vendor/preact.js';
 import * as cartas from './pantallas/cartas.js';
 import * as preguntas from './pantallas/preguntas.js';
 import * as probable from './pantallas/probable.js';
+import * as sinsalida from './pantallas/sinsalida.js';
+import { Help } from './lib.js';
 import { guest, host, savedRoom } from './red.js';
 
-const screens = { cartas, preguntas, probable };
+const screens = { cartas, preguntas, probable, sinsalida };
 
 // crypto.randomUUID no existe en http:// por IP local; getRandomValues sí.
 const newToken = () =>
@@ -55,7 +57,10 @@ function GameCard({ game, count, run }) {
 
   return html`
     <div class="panel stack">
-      <div><h2>${game.name}</h2><p class="muted">${game.description}</p></div>
+      <div class="row top">
+        <div><h2>${game.name}</h2><p class="muted">${game.description}</p></div>
+        <${Help} name=${game.name} steps=${screens[game.id].help} />
+      </div>
       ${fields.map((f) => html`
         <label key=${f.key}>
           <span class="muted">${f.label}</span>
@@ -103,7 +108,10 @@ function Room({ room, run, leave }) {
       ? html`
           <div class="row" style="margin-top:16px">
             <h2>${room.game.name}</h2>
-            ${isHost && html`<button class="secondary small" onClick=${() => run('endGame', {})}>Cambiar juego</button>`}
+            <div class="row">
+              ${isHost && html`<button class="secondary small" onClick=${() => run('endGame', {})}>Cambiar juego</button>`}
+              <${Help} key=${room.game.id} name=${room.game.name} steps=${screen.help} />
+            </div>
           </div>
           <${screen.View} key=${room.game.id} view=${room.game.view} me=${room.you} isHost=${isHost} players=${room.players} send=${send} />`
       : isHost

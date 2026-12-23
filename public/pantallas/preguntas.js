@@ -1,6 +1,14 @@
 import { html, useState } from '../vendor/preact.js';
 import { Countdown, Force, Waiting } from '../lib.js';
 
+export const help = [
+  "Cada quien deja preguntas sin firma.",
+  "Se reparten al azar: a nadie le toca la suya.",
+  "En tu turno, responde por escrito o en voz alta.",
+  "Si pasas o se acaba el tiempo, hay castigo. El grupo puede cambiarlo por otro.",
+  "Cuando se acaban las preguntas, empieza otra ronda con preguntas nuevas.",
+];
+
 export const options = [
   { key: 'perPlayer', label: 'Preguntas por persona', value: '1', choices: [['1', '1'], ['2', '2'], ['3', '3']] },
   { key: 'seconds', label: 'Tiempo para responder', value: '60', choices: [['30', '30 s'], ['60', '60 s'], ['120', '2 min'], ['0', 'Sin límite']] },

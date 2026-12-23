@@ -224,6 +224,66 @@ test('cartas sin juez: todos responden, votan y el empate suma a ambos', (t) => 
   assert.equal(view(dani).phase, 'answer');
 });
 
+const startProblem = (t, names, options) => {
+  const { clients } = setup(t, names);
+  clients[0].send('startGame', { gameId: 'sinsalida', options: { twists: 'no', seconds: 0, ...options } });
+  const reader = clients.find((c) => c.state.you === view(c).reader);
+  return { clients, reader, others: clients.filter((c) => c !== reader) };
+};
+
+test('sin salida: quien lee no propone ni vota, y el lector rota', (t) => {
+  const { clients, reader, others } = startProblem(t, ['Ana', 'Beto', 'Caro', 'Dani'], {});
+  assert.match(reader.send('action', { type: 'answer', text: 'x' }).error, /leer/);
+  for (const c of others) c.act({ type: 'answer', text: `plan de ${c.name}` });
+  assert.equal(view(reader).phase, 'vote');
+  assert.equal(view(reader).canVote, false);
+  const best = (c) => view(c).table.find((e) => e.text === `plan de ${others[0].name}`).id;
+  others[0].act({ type: 'vote', entryId: view(others[0]).table.find((e) => !e.mine).id });
+  others[1].act({ type: 'vote', entryId: best(others[1]) });
+  others[2].act({ type: 'vote', entryId: best(others[2]) });
+  assert.equal(view(reader).phase, 'result');
+  assert.equal(view(reader).scores[others[0].state.you], 1);
+  reader.act({ type: 'next' });
+  assert.notEqual(view(clients[0]).reader, reader.state.you);
+});
+
+test('sin salida: con 3 personas quien lee vota, también en voz alta', (t) => {
+  const { reader, others } = startProblem(t, ['Ana', 'Beto', 'Caro'], { how: 'voz' });
+  for (let i = 0; i < 2; i++) {
+    const speaker = others.find((c) => c.state.you === view(c).speaker.id);
+    speaker.act({ type: 'spoken' });
+  }
+  assert.equal(view(reader).phase, 'vote');
+  assert.equal(view(reader).canVote, true);
+});
+
+test('sin salida: todos los giros se pueden jugar', (t) => {
+  const { clients } = startProblem(t, ['Ana', 'Beto', 'Caro', 'Dani'], { twists: 'si', goal: 20, level: 'mezcla' });
+  const [host] = clients;
+  const seen = new Set();
+  for (let step = 0; step < 6000 && seen.size < 11; step++) {
+    if (view(host).phase === 'over') host.send('startGame', { gameId: 'sinsalida', options: { seconds: 0, goal: 20, level: 'mezcla' } });
+    const { phase, twist, reader } = view(host);
+    if (twist) seen.add(twist.name);
+    const solvers = clients.filter((c) => c.state.you !== reader);
+    if (phase === 'note' || phase === 'complicate') host.act({ type: 'note', text: 'una cabra' });
+    else if (phase === 'answer' || phase === 'patch') solvers.forEach((c) => c.act({ type: 'answer', text: 'plan' }));
+    else if (phase === 'vote') {
+      for (const c of clients) {
+        if (view(c).canVote) c.act({ type: 'vote', entryId: view(c).table.find((e) => !e.mine).id });
+      }
+    } else host.act({ type: 'next' });
+  }
+  assert.equal(seen.size, 11, [...seen].join());
+});
+
+test('sin salida: al acabarse el tiempo se vota lo que llegó', async (t) => {
+  const { clients, others } = startProblem(t, ['Ana', 'Beto', 'Caro'], { seconds: 1 });
+  others[0].act({ type: 'answer', text: 'correr' });
+  await phase(clients, 'vote');
+  assert.equal(view(others[1]).table.length, 1);
+});
+
 test('las barajas salen completas del documento', () => {
   const sizes = Object.fromEntries(Object.entries(decks).map(([n, d]) => [n, [d.black.length, d.white.length]]));
   assert.deepEqual(sizes, { media: [30, 60], hardcore: [30, 70], pop: [30, 60], laboral: [20, 40] });
@@ -260,6 +320,6 @@ test('reparto de preguntas: equilibrado y sin autopreguntas', () => {
     assert.equal(queue.length, 8);
     assert.ok(queue.every((q) => q.author !== q.target));
     const loads = people.map((p) => queue.filter((q) => q.target === p).length);
-    assert.ok(Math.max(...loads) - Math.min(...loads) <= 2, `${loads}`);
+    assert.deepEqual(loads, [2, 2, 2, 2]);
   }
 });

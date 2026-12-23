@@ -74,8 +74,8 @@ function advanceIfReady(ctx, state) {
 
 export default {
   id: 'probable',
-  name: '¿Quién es más probable?',
-  description: 'Todos señalan a la vez. No hay respuestas correctas: gana el caos.',
+  name: 'Dedocracia',
+  description: '¿Quién es más probable? Todos señalan a la vez. No hay respuestas correctas: gana el caos.',
   minPlayers: 3,
 
   create(ctx, options) {

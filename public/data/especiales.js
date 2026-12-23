@@ -23,3 +23,18 @@ export const probableSpecials = [
   { id: 'roles', name: 'Cambio de roles', text: 'Señala a quien crees que te señalaría a ti.' },
   { id: 'doble', name: 'Doble exposición', text: 'Elige dos personas en lugar de una.' },
 ];
+
+// Cartas de giro y reglas opcionales de "Sin Salida". "effect" es lo que la app aplica sola.
+export const twists = [
+  { name: 'Giro inesperado', text: 'Después de las soluciones, quien lee añade una complicación.', effect: 'late' },
+  { name: 'Cambio de escenario', text: 'Quien lee cambia una condición del problema.', effect: 'note', ask: 'La nueva condición…' },
+  { name: 'Recurso obligatorio', text: 'Toda solución debe usar el objeto que elija el grupo.', effect: 'note', ask: 'El objeto elegido…' },
+  { name: 'Solución colectiva', text: 'Construyan entre todos una única solución.', effect: 'together' },
+  { name: 'Tiempo límite', text: 'Solo 30 segundos.', effect: 'fast' },
+  { name: 'Presupuesto cero', text: 'Todas las soluciones deben ser gratuitas.' },
+  { name: 'Presupuesto limitado', text: 'La solución no puede costar más de 50 soles.' },
+  { name: 'Sin mentiras', text: 'Resuélvelo sin engañar a nadie.' },
+  { name: 'Efecto dominó', text: 'Explica también las consecuencias de tu solución.' },
+  { name: 'Abogado del diablo', text: 'Al final, quien lee busca un defecto en la solución ganadora.' },
+  { name: 'Sin restricciones', text: 'Propón absolutamente cualquier cosa, por absurda que sea.' },
+];

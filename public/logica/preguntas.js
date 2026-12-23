@@ -10,8 +10,7 @@ function startCollect(ctx, state) {
   state.current = null;
 }
 
-// Reparte cada pregunta a quien menos tenga, nunca a su autor, y alterna los turnos.
-export function assign(questions, participants) {
+function spread(questions, participants) {
   const load = new Map(shuffle(participants).map((id) => [id, []]));
   for (const question of shuffle(questions)) {
     const candidates = [...load.keys()].filter((id) => id !== question.author);
@@ -19,6 +18,22 @@ export function assign(questions, participants) {
     const min = Math.min(...candidates.map((id) => load.get(id).length));
     const target = pick(candidates.filter((id) => load.get(id).length === min));
     load.get(target).push(question);
+  }
+  return load;
+}
+
+const unevenness = (load) => {
+  const sizes = [...load.values()].map((list) => list.length);
+  return Math.max(...sizes) - Math.min(...sizes);
+};
+
+// Reparte cada pregunta a otra persona, lo más parejo posible, y alterna los turnos.
+export function assign(questions, participants) {
+  let load = spread(questions, participants);
+  // Un reparto al azar puede dejar a alguien sin pregunta: se prueba de nuevo.
+  for (let i = 0; i < 100 && unevenness(load) > 1; i++) {
+    const other = spread(questions, participants);
+    if (unevenness(other) < unevenness(load)) load = other;
   }
   const queue = [];
   const rows = shuffle([...load.entries()]);
@@ -75,7 +90,7 @@ function advanceIfReady(ctx, state) {
 
 export default {
   id: 'preguntas',
-  name: 'Preguntas anónimas',
+  name: 'Confesionario',
   description: 'Deja preguntas sin firma: caen al azar. Si no respondes, hay castigo.',
   minPlayers: 2,
 

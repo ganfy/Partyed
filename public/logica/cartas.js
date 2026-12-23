@@ -123,7 +123,7 @@ function advanceIfReady(ctx, state) {
 
 export default {
   id: 'cartas',
-  name: 'Cartas incómodas',
+  name: 'Sin Contexto',
   description: 'Completa la frase. Gana la mejor respuesta anónima, con juez o por votación.',
   minPlayers: 3,
 

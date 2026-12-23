@@ -6,9 +6,10 @@ Juegos de fiesta multijugador. Alguien crea una sala, comparte el código (o el 
 
 | Juego | Personas | Cómo va |
 | --- | --- | --- |
-| Cartas incómodas | 3+ | Completar la frase con cartas o en modo libre. Decide un juez que rota o votan todos. |
-| Preguntas anónimas | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo: al azar o escrito por el grupo. |
-| ¿Quién es más probable? | 3+ | Todos señalan a la vez. 6 niveles (desbloqueables por votación) y 8 cartas especiales. |
+| Sin Contexto | 3+ | Completar la frase con cartas o en modo libre. Decide un juez que rota o votan todos. |
+| Confesionario | 2+ | Cada quien deja preguntas sin firma, caen al azar a otra persona. Si pasa o se acaba el tiempo, hay castigo: al azar o escrito por el grupo. |
+| Dedocracia | 3+ | Todos señalan a la vez. 6 niveles (desbloqueables por votación) y 8 cartas especiales. |
+| Sin Salida | 3+ | Cada quien propone una solución a un problema y se vota la mejor. Con cartas de giro. |
 
 ## Cómo se conectan
 
@@ -33,14 +34,14 @@ npm test
 
 ## Personalizar
 
-- Cartas y preguntas de "¿Quién es más probable?": edita `docs/barajas.md` o `docs/probable.md` y corre `npm run cartas`
+- Cartas y preguntas de "¿Quién es más probable?": edita `docs/barajas.md`, `docs/probable.md` o `docs/sin-salida.md` y corre `npm run cartas`
 - Cartas especiales: `public/data/especiales.js`
 - Castigos: `public/data/castigos.js` (o escríbelos al iniciar la partida)
 
 ## Agregar un juego
 
 1. Crea `public/logica/mijuego.js` con `id`, `name`, `description`, `minPlayers`, `create`, `action`, `view` y, si espera a todos, `playersChanged`. Regístralo en `public/logica/index.js`.
-2. Crea `public/pantallas/mijuego.js` que exporte `options` y `View`, y agrégalo a `screens` en `public/app.js`.
+2. Crea `public/pantallas/mijuego.js` que exporte `help`, `options` y `View`, y agrégalo a `screens` en `public/app.js`.
 
 El estado debe ser JSON puro para que la partida se pueda recuperar. `view` recibe quién mira: no envíes ahí nada que esa persona no deba saber.
 
