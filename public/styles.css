@@ -4,6 +4,12 @@
   font-weight: 300 700;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Bitcount Prop Double';
+  src: url('vendor/bitcount.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
 :root {
   --bg: #100b22;
   --panel: #1e1638;
@@ -52,6 +58,7 @@ button.small { width: auto; padding: 6px 14px; font-size: 0.85rem; border-radius
 :focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* Marca */
+.logo span { font-family: 'Bitcount Prop Double', 'Quicksand', sans-serif; font-weight: 600; font-size: 1.2em; letter-spacing: 0.02em; }
 .logo { display: flex; flex-direction: column; align-items: center; color: var(--accent); font-weight: 900; letter-spacing: 0.04em; font-size: 1.3rem; line-height: 1.1; }
 .crown { width: 1.9em; height: 1.2em; object-fit: contain; vertical-align: -0.25em; }
 .home { max-width: 420px; margin: 24px auto 0; }
