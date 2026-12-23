@@ -1,0 +1,49 @@
+:root {
+  --bg: #16121f;
+  --panel: #231d31;
+  --line: #3a3150;
+  --text: #f4f0fa;
+  --muted: #a99fbd;
+  --accent: #ffcc3d;
+  --danger: #ff6b6b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+}
+main { max-width: 480px; margin: 0 auto; padding: 16px 16px 48px; }
+h1 { font-size: 2.4rem; margin: 24px 0 4px; }
+h2 { font-size: 1.2rem; margin: 0 0 8px; }
+p { margin: 8px 0; }
+.muted { color: var(--muted); font-size: 0.9rem; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin: 12px 0; }
+input, textarea, select, button {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 12px;
+}
+textarea { resize: vertical; min-height: 72px; }
+button { background: var(--accent); border-color: var(--accent); color: #201800; font-weight: 700; cursor: pointer; }
+button.secondary { background: transparent; border-color: var(--line); color: var(--text); font-weight: 500; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.small { width: auto; padding: 6px 12px; font-size: 0.85rem; }
+.code { font-size: 2rem; font-weight: 800; letter-spacing: 0.3em; color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 0.9rem; }
+.chip.offline { opacity: 0.4; }
+.black { background: #000; border: 1px solid #555; border-radius: 14px; padding: 20px; margin: 12px 0; font-size: 1.3rem; font-weight: 700; overflow-wrap: anywhere; }
+.white { background: #fff; color: #111; border-color: #fff; text-align: left; font-weight: 600; overflow-wrap: anywhere; }
+div.white { border-radius: 10px; padding: 12px; }
+.white.winner { background: var(--accent); }
+.punish { border-color: var(--danger); }
+.punish strong { color: var(--danger); }
+.error { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 448px; margin: 0 auto; background: var(--danger); color: #200; border-radius: 10px; padding: 12px; font-weight: 600; }
