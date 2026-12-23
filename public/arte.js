@@ -10,7 +10,7 @@ export const Logo = () => html`<div class="logo"><${Crown} /><span>MGAN</span></
 export const Mascot = () => html`
   <div class="mascot">
     ${img('mascota', '')}
-    <p>Piensa. Elige. Juega.</p>
+    <p><span>Piensa.</span> <span>Elige.</span> <span>Juega.</span></p>
   </div>`;
 export const Trophy = () => img('trofeo', 'trophy');
 

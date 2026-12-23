@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'Quicksand';
+  src: url('vendor/quicksand.woff2') format('woff2');
+  font-weight: 300 700;
+  font-display: swap;
+}
 :root {
   --bg: #100b22;
   --panel: #1e1638;
@@ -18,7 +24,7 @@ body {
     radial-gradient(70% 45% at 0% 100%, #2c1b5c 0%, transparent 70%),
     var(--bg) fixed;
   color: var(--text);
-  font: 16px/1.45 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  font: 500 16px/1.45 'Quicksand', system-ui, sans-serif;
 }
 main { max-width: 480px; margin: 0 auto; padding: 16px 16px 48px; }
 h1 { font-size: 1.7rem; line-height: 1.2; margin: 0; }
@@ -141,7 +147,8 @@ div.white { border-radius: 14px; padding: 12px; }
   
   .nav-item { display: flex; align-items: center; gap: 10px; }
   .nav-item { background: #ffcc3d; color: var(--ink); font-weight: 800; border-radius: 16px; padding: 10px 16px; }
-  .mascot { margin-top: auto; text-align: center; font-size: 0.9rem; }
+  .mascot { margin-top: auto; text-align: center; font-size: 0.95rem; }
+  .mascot p { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; letter-spacing: 0.14em; }
   .mascot img { width: 160px; }
   .mobile-logo { display: none; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
